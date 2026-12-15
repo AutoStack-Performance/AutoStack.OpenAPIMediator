@@ -1,0 +1,4 @@
+interface:
+  display_name: "HTTP binding and dispatch"
+  short_description: "Verify Minimal API binding and typed Mediator dispatch"
+  default_prompt: "Use $oam-http to trace an operation from request binding through the generated response."

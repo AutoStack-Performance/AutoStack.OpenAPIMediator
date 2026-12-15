@@ -1,0 +1,4 @@
+interface:
+  display_name: "Roslyn generation"
+  short_description: "Build incremental generators and compiler diagnostics"
+  default_prompt: "Use $oam-roslyn to trace why an unchanged operation regenerates and propose the narrowest fix."

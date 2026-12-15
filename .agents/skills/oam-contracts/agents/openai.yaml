@@ -1,0 +1,4 @@
+interface:
+  display_name: "OpenAPI contracts"
+  short_description: "Design schema mappings and resolve contract ambiguity"
+  default_prompt: "Use $oam-contracts to check a proposed OpenAPI feature against the supported subset and define fixtures."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Package verification"
+  short_description: "Verify NuGet packaging and clean consumer builds"
+  default_prompt: "Use $oam-package to check the packed analyzer in clean compact and layered consumers."
