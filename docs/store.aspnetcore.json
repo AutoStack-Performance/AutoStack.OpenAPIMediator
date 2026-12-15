@@ -1,0 +1,7258 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "Store.Api | v1",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost"
+    }
+  ],
+  "paths": {
+    "/api/v1/access/partner": {
+      "get": {
+        "operationId": "CheckPartner",
+        "responses": {
+          "204": {
+            "description": "Authorized partner"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient access"
+          }
+        },
+        "security": [
+          {
+            "Partner": [
+              "orders",
+              "manage"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v1/access/partner-certificate": {
+      "get": {
+        "operationId": "CheckPartnerCertificate",
+        "responses": {
+          "204": {
+            "description": "Authorized mutual TLS partner"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient access"
+          }
+        },
+        "security": [
+          {
+            "Partner": [
+              "orders",
+              "manage"
+            ],
+            "Certificate": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/checks": {
+      "post": {
+        "tags": [
+          "Examples"
+        ],
+        "operationId": "ValidateProduct",
+        "requestBody": {
+          "description": "Product validation without persistence",
+          "content": {
+            "application/vnd.store.product+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Store.Product"
+              },
+              "example": {
+                "sku": "pen",
+                "secret": "shared"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Validated",
+            "content": {
+              "application/vnd.store.product+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Store.Product"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Validation problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Store.Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ],
+        "x-roles": [
+          "writer"
+        ]
+      }
+    },
+    "/api/v1/checks/contact": {
+      "post": {
+        "operationId": "CheckContact",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Store.ContactChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Echo a disjoint anyOf selection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Store.ContactChoice"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/checks/remark": {
+      "put": {
+        "operationId": "ReplaceRemark",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "maxLength": 4,
+                "type": [
+                  "null",
+                  "string"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The supplied value, including JSON null",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ],
+        "x-roles": [
+          "writer"
+        ]
+      }
+    },
+    "/api/v1/checks/{zone}": {
+      "get": {
+        "tags": [
+          "Examples"
+        ],
+        "operationId": "InspectStock",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 2
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Store.Level"
+              }
+            }
+          },
+          {
+            "name": "X-Tags",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "zone",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Store.Zone"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Echo effective stock parameters",
+            "headers": {
+              "X-Zone": {
+                "required": true,
+                "schema": {
+                  "$ref": "#/components/schemas/Store.Zone"
+                }
+              },
+              "X-Tags": {
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Store.Stock"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": true,
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/exports/{id}": {
+      "get": {
+        "operationId": "Download",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/files/form": {
+      "post": {
+        "operationId": "StoreAttachments",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "title",
+                  "document"
+                ],
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "minLength": 2,
+                    "type": "string"
+                  },
+                  "document": {
+                    "minLength": 1,
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "images": {
+                    "maxItems": 2,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              },
+              "encoding": {
+                "document": {
+                  "contentType": "application/pdf"
+                },
+                "images": {
+                  "contentType": "image/png, image/jpeg"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Attachment summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/files/hash": {
+      "post": {
+        "operationId": "HashFile",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": { },
+            "application/pdf": {
+              "schema": {
+                "maxLength": 1024,
+                "minLength": 2,
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "SHA-256 digest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/formats": {
+      "post": {
+        "operationId": "CheckFormats",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Store.FormatCatalog"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "All supplied formats validated"
+          }
+        },
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/health-information": {
+      "get": {
+        "operationId": "GetHealth",
+        "responses": {
+          "200": {
+            "description": "Status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [ ]
+      }
+    },
+    "/api/v1/labels": {
+      "post": {
+        "operationId": "ReadLabel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Store.LabelInput"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Store.LabelInput"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Store.LabelInput"
+              }
+            },
+            "application/xml": {
+              "schema": {
+                "$ref": "#/components/schemas/Store.LabelInput"
+              }
+            },
+            "text/plain": {
+              "schema": {
+                "minLength": 2,
+                "type": "string"
+              }
+            },
+            "application/octet-stream": { }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Decoded label",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/orders": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "List orders",
+        "description": "Filter orders and limit the result count.",
+        "externalDocs": {
+          "description": "Filtering guide",
+          "url": "https://example.org/store/filter"
+        },
+        "operationId": "ListOrders",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          },
+          {
+            "name": "tags",
+            "in": "query",
+            "schema": {
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Zero-based offset",
+            "deprecated": true,
+            "schema": {
+              "minimum": 0,
+              "type": "integer",
+              "format": "int32"
+            },
+            "example": 2
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Store.OrderStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Store.Orders"
+          }
+        },
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ],
+        "servers": [
+          {
+            "url": "/api/v1"
+          }
+        ]
+      },
+      "head": {
+        "operationId": "InspectOrders",
+        "responses": {
+          "200": {
+            "description": "Number of available orders",
+            "headers": {
+              "X-Count": {
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ]
+      },
+      "options": {
+        "operationId": "OrderMethods",
+        "responses": {
+          "204": {
+            "description": "Available methods",
+            "headers": {
+              "Allow": {
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [ ]
+      },
+      "post": {
+        "operationId": "CreateOrder",
+        "requestBody": {
+          "$ref": "#/components/requestBodies/Store.OrderInput"
+        },
+        "responses": {
+          "201": {
+            "description": "Order created",
+            "headers": {
+              "Location": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                }
+              },
+              "ETag": {
+                "$ref": "#/components/headers/Store.ETag"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Store.Order"
+                }
+              }
+            },
+            "links": {
+              "follow": {
+                "$ref": "#/components/links/Store.OrderById"
+              }
+            }
+          },
+          "400": {
+            "description": "Bad order",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Store.Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ],
+        "x-roles": [
+          "writer"
+        ]
+      }
+    },
+    "/api/v1/orders/search": {
+      "post": {
+        "operationId": "Orders_search",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "selector": {
+                    "anyOf": [
+                      {
+                        "const": "current",
+                        "type": "string"
+                      },
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    ]
+                  },
+                  "channel": {
+                    "anyOf": [
+                      {
+                        "minLength": 2,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "shipment": {
+                    "$ref": "#/components/schemas/Store.Shipment"
+                  },
+                  "term": {
+                    "$ref": "#/components/schemas/Store.SearchValue"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Store.Orders"
+          }
+        },
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/orders/{orderId}": {
+      "delete": {
+        "operationId": "DeleteOrder",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Store.OrderId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          }
+        },
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ],
+        "x-roles": [
+          "writer"
+        ]
+      },
+      "get": {
+        "operationId": "GetOrder",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Store.OrderId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "summary": "An order",
+            "description": "Latest order details",
+            "$ref": "#/components/responses/Store.Order"
+          },
+          "404": {
+            "description": "Unknown order"
+          }
+        },
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ]
+      },
+      "put": {
+        "operationId": "UpdateOrder",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Store.OrderId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/Store.OrderInput"
+        },
+        "responses": {
+          "200": {
+            "summary": "An order",
+            "description": "Latest order details",
+            "$ref": "#/components/responses/Store.Order"
+          }
+        },
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ],
+        "x-roles": [
+          "writer"
+        ]
+      }
+    },
+    "/api/v1/orders/{orderId}/status": {
+      "patch": {
+        "operationId": "ChangeOrderStatus",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Store.OrderId"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "required": [
+                  "status"
+                ],
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "$ref": "#/components/schemas/Store.OrderStatus"
+                  },
+                  "note": {
+                    "maxLength": 100,
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated order",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/Store.ETag"
+              },
+              "X-Note": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Store.Order"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Stale order"
+          }
+        },
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ],
+        "x-roles": [
+          "writer"
+        ]
+      }
+    },
+    "/api/v1/payments": {
+      "post": {
+        "operationId": "SubmitPayment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Store.Payment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Echo the accepted payment selection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Store.Payment"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/representations": {
+      "get": {
+        "operationId": "SelectRepresentation",
+        "parameters": [
+          {
+            "name": "mode",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "maximum": 4,
+              "minimum": 0,
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "1XX": {
+            "description": "Informational"
+          },
+          "200": {
+            "description": "Requested representation",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/*": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "*/*": { }
+            }
+          },
+          "204": {
+            "description": "No representation"
+          },
+          "2XX": {
+            "description": "Queued",
+            "headers": {
+              "X-Queue": {
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "3XX": {
+            "description": "Redirect"
+          },
+          "4XX": {
+            "description": "Client error"
+          },
+          "5XX": {
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/submissions": {
+      "post": {
+        "operationId": "Submit",
+        "parameters": [
+          {
+            "name": "queued",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Store.Receipt"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Queued",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/summary": {
+      "get": {
+        "operationId": "GetSummary",
+        "responses": {
+          "200": {
+            "description": "Count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StoreRole": [ ]
+          }
+        ]
+      }
+    },
+    "/api/warehouse/access/any-user": {
+      "get": {
+        "operationId": "CheckAnyUser",
+        "responses": {
+          "204": {
+            "description": "Authenticated"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "x-roles": [ ]
+      }
+    },
+    "/api/warehouse/access/guest": {
+      "get": {
+        "operationId": "CheckGuest",
+        "responses": {
+          "204": {
+            "description": "Anonymous"
+          }
+        },
+        "security": [ ]
+      }
+    },
+    "/api/warehouse/access/reader": {
+      "get": {
+        "operationId": "CheckReader",
+        "responses": {
+          "204": {
+            "description": "Reader"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient access"
+          }
+        },
+        "x-roles": [
+          "reader"
+        ]
+      }
+    },
+    "/api/warehouse/access/warehouse": {
+      "get": {
+        "operationId": "CheckWarehouse",
+        "responses": {
+          "204": {
+            "description": "Inventory writer"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient access"
+          }
+        },
+        "security": [
+          {
+            "Shop": [
+              "inventory"
+            ]
+          }
+        ],
+        "x-roles": [
+          "writer"
+        ]
+      }
+    },
+    "/api/warehouse/attributes": {
+      "put": {
+        "operationId": "ReplaceAttributes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Warehouse.Attributes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Echo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Warehouse.Attributes"
+                }
+              }
+            }
+          }
+        },
+        "x-roles": [
+          "writer"
+        ]
+      }
+    },
+    "/api/warehouse/batches": {
+      "post": {
+        "operationId": "RegisterBatch",
+        "requestBody": {
+          "content": {
+            "application/vnd.store.batch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Warehouse.Batch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/vnd.store.batch+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Warehouse.Batch"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Success",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Warehouse.Failure"
+                }
+              }
+            }
+          }
+        },
+        "x-roles": [
+          "writer"
+        ]
+      }
+    },
+    "/api/warehouse/bins/{zone}": {
+      "get": {
+        "operationId": "InspectBin",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Supply limit",
+            "schema": {
+              "maximum": 5,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 3
+            }
+          },
+          {
+            "name": "stock-state",
+            "in": "query",
+            "description": "Supply stock-state",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Warehouse.State"
+              }
+            }
+          },
+          {
+            "name": "labels",
+            "in": "query",
+            "description": "Supply labels",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "X-Weights",
+            "in": "header",
+            "description": "Supply X-Weights",
+            "required": true,
+            "schema": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "name": "X-State",
+            "in": "header",
+            "description": "Supply X-State",
+            "schema": {
+              "$ref": "#/components/schemas/Warehouse.State"
+            }
+          },
+          {
+            "name": "zone",
+            "in": "path",
+            "description": "Supply zone",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Warehouse.Zone"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Flags": {
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32"
+                  }
+                }
+              },
+              "X-Scale": {
+                "schema": {
+                  "type": "number",
+                  "format": "decimal"
+                }
+              },
+              "X-Zone": {
+                "required": true,
+                "schema": {
+                  "$ref": "#/components/schemas/Warehouse.Zone"
+                }
+              },
+              "X-Verified": {
+                "required": true,
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Warehouse.Bin"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": true,
+        "x-roles": [
+          "writer"
+        ]
+      }
+    },
+    "/api/warehouse/metrics": {
+      "post": {
+        "operationId": "SaveMetrics",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "minProperties": 1,
+                "type": "object",
+                "additionalProperties": {
+                  "multipleOf": 0.25,
+                  "exclusiveMinimum": 0,
+                  "type": "number",
+                  "format": "decimal"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "headers": {
+              "X-Count": {
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        },
+        "x-roles": [
+          "writer"
+        ]
+      }
+    },
+    "/api/warehouse/remark": {
+      "get": {
+        "operationId": "ReadRemark",
+        "parameters": [
+          {
+            "name": "empty",
+            "in": "query",
+            "description": "Supply empty",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-roles": [
+          "writer"
+        ]
+      },
+      "post": {
+        "operationId": "WriteRemark",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "maxLength": 12,
+                "type": [
+                  "null",
+                  "string"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Echo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "maxLength": 12,
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-roles": [
+          "writer"
+        ]
+      }
+    },
+    "/api/warehouse/tree": {
+      "post": {
+        "operationId": "CheckTree",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Warehouse.Node"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Warehouse.Node"
+                }
+              }
+            }
+          }
+        },
+        "x-roles": [
+          "writer"
+        ]
+      }
+    },
+    "/api/warehouse/variant": {
+      "post": {
+        "operationId": "EchoVariant",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Warehouse.Variant"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Warehouse.Variant"
+                }
+              }
+            }
+          }
+        },
+        "x-roles": [
+          "writer"
+        ]
+      }
+    },
+    "/api/exchange/access/alias": {
+      "get": {
+        "operationId": "CheckAlias",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient access"
+          }
+        },
+        "security": [
+          {
+            "ShopAlias": [
+              "inventory"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/access/alternatives": {
+      "get": {
+        "operationId": "SelectAccount",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient access"
+          }
+        },
+        "security": [
+          {
+            "Shop": [
+              "inventory"
+            ]
+          },
+          {
+            "Directory": [
+              "profile"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/access/anonymous": {
+      "get": {
+        "operationId": "CheckAnonymous",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/exchange/access/basic": {
+      "get": {
+        "operationId": "CheckBasic",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "Legacy": [
+              "operator"
+            ]
+          }
+        ],
+        "x-roles": [
+          "basic",
+          "admin"
+        ]
+      }
+    },
+    "/api/exchange/access/bearer": {
+      "get": {
+        "operationId": "CheckBearer",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [
+              "operator"
+            ]
+          }
+        ],
+        "x-roles": [ ]
+      }
+    },
+    "/api/exchange/access/certificate": {
+      "get": {
+        "operationId": "CheckCertificate",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "Certificate": [
+              "operator"
+            ]
+          }
+        ],
+        "x-roles": [
+          "certificate",
+          "admin"
+        ]
+      }
+    },
+    "/api/exchange/access/combined": {
+      "get": {
+        "operationId": "CheckCombined",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient access"
+          }
+        },
+        "security": [
+          {
+            "Shop": [
+              "inventory"
+            ],
+            "Role": [
+              "reader"
+            ]
+          }
+        ],
+        "x-roles": [
+          "writer",
+          "manager"
+        ]
+      }
+    },
+    "/api/exchange/access/cookie": {
+      "get": {
+        "operationId": "CheckSessionKey",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "Session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/access/directory": {
+      "get": {
+        "operationId": "ReadDirectory",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient access"
+          }
+        },
+        "security": [
+          {
+            "Directory": [
+              "profile"
+            ]
+          }
+        ],
+        "x-roles": [
+          "writer",
+          "manager"
+        ]
+      }
+    },
+    "/api/exchange/access/either": {
+      "get": {
+        "operationId": "CheckEither",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient access"
+          }
+        },
+        "security": [
+          {
+            "Shop": [
+              "inventory"
+            ]
+          },
+          {
+            "Role": [
+              "writer"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/access/export": {
+      "get": {
+        "operationId": "ExportInventory",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient access"
+          }
+        },
+        "security": [
+          {
+            "Shop": [
+              "inventory",
+              "export"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/access/header": {
+      "get": {
+        "operationId": "CheckHeader",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient access"
+          }
+        },
+        "security": [
+          {
+            "Role": [
+              "writer"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/access/inherited": {
+      "get": {
+        "operationId": "CheckInherited",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/access/inventory": {
+      "get": {
+        "operationId": "ReadInventory",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient access"
+          }
+        },
+        "security": [
+          {
+            "Shop": [
+              "inventory"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/access/keys": {
+      "get": {
+        "operationId": "CheckKeys",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient access"
+          }
+        },
+        "security": [
+          {
+            "ClientKey": [ ],
+            "Session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/access/nested": {
+      "get": {
+        "operationId": "CheckNested",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient access"
+          }
+        },
+        "security": [
+          {
+            "Shop": [
+              "inventory"
+            ],
+            "Role": [
+              "writer"
+            ]
+          },
+          {
+            "ClientKey": [ ],
+            "Session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/access/no-scope": {
+      "get": {
+        "operationId": "CheckNoScope",
+        "responses": {
+          "403": {
+            "description": "No application role declared"
+          },
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "Shop": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/access/optional": {
+      "get": {
+        "operationId": "ReadOptional",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          }
+        },
+        "security": [
+          { },
+          {
+            "Shop": [
+              "inventory"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/access/policy": {
+      "get": {
+        "operationId": "CheckScopedPolicy",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient access"
+          }
+        },
+        "security": [
+          {
+            "Shop": [
+              "inventory"
+            ],
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/access/public": {
+      "get": {
+        "operationId": "ReadPublic",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          }
+        },
+        "security": [ ]
+      }
+    },
+    "/api/exchange/access/query": {
+      "get": {
+        "operationId": "CheckQueryKey",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "ClientKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/access/role-alternatives": {
+      "get": {
+        "operationId": "CheckRoleAlternatives",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient access"
+          }
+        },
+        "security": [
+          {
+            "Shop": [
+              "inventory"
+            ]
+          },
+          {
+            "Role": [
+              "reader"
+            ]
+          }
+        ],
+        "x-roles": [
+          "writer",
+          "manager"
+        ]
+      }
+    },
+    "/api/exchange/access/signed-export": {
+      "get": {
+        "operationId": "CheckSignedExport",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient access"
+          }
+        },
+        "security": [
+          {
+            "Certificate": [ ],
+            "Shop": [
+              "inventory",
+              "export"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/access/write": {
+      "get": {
+        "operationId": "ManageInventory",
+        "responses": {
+          "204": {
+            "description": "Access granted"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient access"
+          }
+        },
+        "security": [
+          {
+            "Shop": [
+              "inventory"
+            ]
+          }
+        ],
+        "x-roles": [
+          "writer",
+          "manager"
+        ]
+      }
+    },
+    "/api/exchange/catalog": {
+      "query": {
+        "tags": [
+          "Catalog"
+        ],
+        "operationId": "SearchCatalog",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "$ref": "#/components/mediaTypes/Exchange.FilterJson"
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "summary": "Matching filters",
+            "description": "Echo the validated filter",
+            "content": {
+              "application/json": {
+                "$ref": "#/components/mediaTypes/Exchange.FilterJson"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      },
+      "additionalOperations": {
+        "PURGE": {
+          "operationId": "PurgeCatalog",
+          "responses": {
+            "204": {
+              "description": "Purged"
+            }
+          },
+          "security": [
+            {
+              "Role": [ ]
+            }
+          ],
+          "x-roles": [
+            "writer"
+          ]
+        },
+        "REPORT": {
+          "tags": [
+            "Catalog",
+            "Internal"
+          ],
+          "operationId": "ReportCatalog",
+          "responses": {
+            "200": {
+              "description": "Current count",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "integer",
+                    "format": "int32"
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "Role": [ ]
+            }
+          ]
+        }
+      }
+    },
+    "/api/exchange/compact": {
+      "get": {
+        "operationId": "ReadCompact",
+        "parameters": [
+          {
+            "name": "settings",
+            "in": "cookie",
+            "required": true,
+            "style": "cookie",
+            "explode": false,
+            "schema": {
+              "$ref": "#/components/schemas/Exchange.Settings"
+            }
+          },
+          {
+            "name": "labels",
+            "in": "cookie",
+            "style": "cookie",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Compact values",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/cookies/{key}": {
+      "get": {
+        "operationId": "ReadCookies",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "allowReserved": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "settings",
+            "in": "cookie",
+            "required": true,
+            "style": "cookie",
+            "schema": {
+              "$ref": "#/components/schemas/Exchange.Settings"
+            }
+          },
+          {
+            "name": "labels",
+            "in": "cookie",
+            "style": "cookie",
+            "schema": {
+              "maxItems": 3,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "decoded",
+            "in": "cookie",
+            "allowReserved": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cookie values",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/delivery": {
+      "get": {
+        "operationId": "GetDelivery",
+        "parameters": [
+          {
+            "name": "mode",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "maximum": 3,
+              "minimum": 0,
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A single entry or a sequence",
+            "headers": {
+              "X-Version": {
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exchange.Entry"
+                }
+              },
+              "application/x-ndjson": {
+                "itemSchema": {
+                  "$ref": "#/components/schemas/Exchange.Entry"
+                }
+              },
+              "application/json-seq": {
+                "itemSchema": {
+                  "$ref": "#/components/schemas/Exchange.Entry"
+                }
+              },
+              "text/event-stream": {
+                "itemSchema": {
+                  "$ref": "#/components/schemas/Exchange.CatalogEvent"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No entries"
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/encoded": {
+      "get": {
+        "operationId": "ReadEncoded",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "querystring",
+            "required": true,
+            "content": {
+              "application/x-www-form-urlencoded": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exchange.EncodedFilter"
+                },
+                "encoding": {
+                  "tags": {
+                    "style": "pipeDelimited",
+                    "explode": false
+                  },
+                  "filter": {
+                    "contentType": "application/json"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "summary": "Decoded fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exchange.EncodedFilter"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/entries": {
+      "post": {
+        "operationId": "StreamEntries",
+        "requestBody": {
+          "content": {
+            "application/jsonl": {
+              "itemSchema": {
+                "$ref": "#/components/schemas/Exchange.Entry"
+              }
+            },
+            "application/x-ndjson": {
+              "itemSchema": {
+                "$ref": "#/components/schemas/Exchange.Entry"
+              }
+            },
+            "application/json-seq": {
+              "itemSchema": {
+                "$ref": "#/components/schemas/Exchange.Entry"
+              }
+            },
+            "application/vnd.store+json-seq": {
+              "itemSchema": {
+                "$ref": "#/components/schemas/Exchange.Entry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted entries",
+            "content": {
+              "application/jsonl": {
+                "itemSchema": {
+                  "$ref": "#/components/schemas/Exchange.Entry"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/event-batch": {
+      "post": {
+        "operationId": "ReceiveEvents",
+        "requestBody": {
+          "content": {
+            "text/event-stream": {
+              "schema": {
+                "maxItems": 3,
+                "minItems": 1,
+                "type": "array"
+              },
+              "itemSchema": {
+                "$ref": "#/components/schemas/Exchange.CatalogEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Parsed events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Exchange.CatalogEvent"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/events": {
+      "get": {
+        "tags": [
+          "Live"
+        ],
+        "operationId": "WatchCatalog",
+        "parameters": [
+          {
+            "name": "count",
+            "in": "query",
+            "schema": {
+              "maximum": 5,
+              "minimum": 0,
+              "type": "integer",
+              "format": "int32",
+              "default": 2
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Catalog events",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "$ref": "#/components/schemas/Exchange.CatalogEvent"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/form": {
+      "post": {
+        "operationId": "SubmitFilters",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Exchange.Filter"
+              },
+              "encoding": {
+                "tags": {
+                  "style": "form",
+                  "explode": true
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Parsed form",
+            "content": {
+              "application/json": {
+                "$ref": "#/components/mediaTypes/Exchange.FilterJson"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/ingest": {
+      "post": {
+        "operationId": "CountEntries",
+        "requestBody": {
+          "content": {
+            "application/jsonl": {
+              "itemSchema": {
+                "$ref": "#/components/schemas/Exchange.Entry"
+              }
+            },
+            "application/x-ndjson": {
+              "itemSchema": {
+                "$ref": "#/components/schemas/Exchange.Entry"
+              }
+            },
+            "application/json-seq": {
+              "itemSchema": {
+                "$ref": "#/components/schemas/Exchange.Entry"
+              }
+            },
+            "application/vnd.store+json-seq": {
+              "itemSchema": {
+                "$ref": "#/components/schemas/Exchange.Entry"
+              }
+            },
+            "text/event-stream": {
+              "itemSchema": {
+                "$ref": "#/components/schemas/Exchange.CatalogEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Count of accepted entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/ingest-events": {
+      "post": {
+        "operationId": "CountEvents",
+        "requestBody": {
+          "content": {
+            "text/event-stream": {
+              "itemSchema": {
+                "$ref": "#/components/schemas/Exchange.CatalogEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Count of accepted events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/lines": {
+      "get": {
+        "operationId": "ReadCatalogLines",
+        "responses": {
+          "200": {
+            "description": "Catalog entries",
+            "content": {
+              "application/jsonl": {
+                "itemSchema": {
+                  "$ref": "#/components/schemas/Exchange.Entry"
+                }
+              },
+              "application/x-ndjson": {
+                "itemSchema": {
+                  "$ref": "#/components/schemas/Exchange.Entry"
+                }
+              },
+              "application/json-seq": {
+                "itemSchema": {
+                  "$ref": "#/components/schemas/Exchange.Entry"
+                }
+              },
+              "application/vnd.store+json-seq": {
+                "itemSchema": {
+                  "$ref": "#/components/schemas/Exchange.Entry"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/manifest": {
+      "post": {
+        "operationId": "UploadManifest",
+        "requestBody": {
+          "content": {
+            "multipart/related": {
+              "schema": {
+                "maxItems": 4,
+                "minItems": 2,
+                "type": "array",
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "prefixItems": [
+                  {
+                    "$ref": "#/components/schemas/Exchange.Filter"
+                  },
+                  {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 1
+                  }
+                ]
+              },
+              "itemEncoding": {
+                "contentType": "text/plain"
+              },
+              "prefixEncoding": [
+                {
+                  "contentType": "application/json"
+                },
+                {
+                  "contentType": "text/plain"
+                }
+              ]
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "summary": "Parsed manifest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/notices": {
+      "post": {
+        "operationId": "EchoNotice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Exchange.Notice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Selected notification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exchange.Notice"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/numbers": {
+      "post": {
+        "operationId": "ReceiveNumbers",
+        "requestBody": {
+          "content": {
+            "application/jsonl": {
+              "schema": {
+                "maxItems": 4,
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "minimum": 1,
+                  "type": "integer",
+                  "format": "int32"
+                }
+              },
+              "itemSchema": {
+                "maximum": 10,
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Parsed numbers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/parcel": {
+      "post": {
+        "operationId": "ReadParcel",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Exchange.Parcel"
+              },
+              "encoding": {
+                "document": {
+                  "contentType": "application/octet-stream"
+                },
+                "recipient": {
+                  "contentType": "multipart/form-data",
+                  "encoding": {
+                    "name": {
+                      "contentType": "text/plain"
+                    },
+                    "code": {
+                      "contentType": "application/json"
+                    }
+                  }
+                },
+                "labels": {
+                  "contentType": "multipart/mixed",
+                  "itemEncoding": {
+                    "contentType": "application/json"
+                  },
+                  "prefixEncoding": [
+                    {
+                      "contentType": "text/plain"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Parsed parcel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exchange.Parcel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/parts": {
+      "post": {
+        "operationId": "ReadParts",
+        "requestBody": {
+          "content": {
+            "multipart/mixed": {
+              "schema": {
+                "maxItems": 3,
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "itemSchema": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "itemEncoding": {
+                "contentType": "application/json"
+              },
+              "prefixEncoding": [
+                {
+                  "contentType": "text/plain",
+                  "headers": {
+                    "X-Origin": {
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Parts in original order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/preferences": {
+      "get": {
+        "operationId": "ReadPreference",
+        "parameters": [
+          {
+            "name": "store-theme",
+            "in": "cookie",
+            "required": true,
+            "style": "cookie",
+            "schema": {
+              "enum": [
+                "light",
+                "dark"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "cookie",
+            "style": "cookie",
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Theme and page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/relay": {
+      "post": {
+        "operationId": "RelayEntries",
+        "requestBody": {
+          "content": {
+            "application/x-ndjson": {
+              "itemSchema": {
+                "$ref": "#/components/schemas/Exchange.Entry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Entries as they arrive",
+            "content": {
+              "application/jsonl": {
+                "itemSchema": {
+                  "$ref": "#/components/schemas/Exchange.Entry"
+                }
+              },
+              "application/json-seq": {
+                "itemSchema": {
+                  "$ref": "#/components/schemas/Exchange.Entry"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/search-path": {
+      "get": {
+        "operationId": "ReadSearchPath",
+        "parameters": [
+          {
+            "name": "expression",
+            "in": "querystring",
+            "required": true,
+            "content": {
+              "application/jsonpath": {
+                "schema": {
+                  "maxLength": 80,
+                  "pattern": "^\\$",
+                  "type": "string"
+                },
+                "example": "$.store.books[*]"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "summary": "Preserved expression",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/selection": {
+      "get": {
+        "operationId": "ReadSelection",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "querystring",
+            "required": true,
+            "content": {
+              "application/x-www-form-urlencoded": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exchange.Filter"
+                },
+                "examples": {
+                  "multiple": {
+                    "$ref": "#/components/examples/Exchange.Multiple"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Query parameters",
+            "content": {
+              "application/json": {
+                "$ref": "#/components/mediaTypes/Exchange.FilterJson"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/selection-json": {
+      "get": {
+        "operationId": "ReadJsonSelection",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "querystring",
+            "required": true,
+            "content": {
+              "application/json": {
+                "$ref": "#/components/mediaTypes/Exchange.FilterJson"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Decoded JSON",
+            "content": {
+              "application/json": {
+                "$ref": "#/components/mediaTypes/Exchange.FilterJson"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/ticket": {
+      "post": {
+        "operationId": "EchoTicket",
+        "requestBody": {
+          "content": {
+            "application/xml": {
+              "schema": {
+                "$ref": "#/components/schemas/Exchange.Ticket"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "XML round trip",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exchange.Ticket"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/exchange/trace": {
+      "trace": {
+        "operationId": "TraceCatalog",
+        "responses": {
+          "204": {
+            "description": "Traced"
+          }
+        },
+        "security": [
+          {
+            "Role": [ ]
+          }
+        ]
+      }
+    },
+    "/api/catalog/classify": {
+      "post": {
+        "operationId": "ClassifyValue",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "required": [
+                  "amount",
+                  "destination"
+                ],
+                "type": "object",
+                "properties": {
+                  "bins": {
+                    "uniqueItems": true,
+                    "type": "array",
+                    "items": {
+                      "required": [
+                        "code"
+                      ],
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "rank": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  },
+                  "amount": {
+                    "anyOf": [
+                      {
+                        "minimum": 5,
+                        "type": "number"
+                      },
+                      {
+                        "multipleOf": 2,
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "destination": {
+                    "oneOf": [
+                      {
+                        "required": [
+                          "station"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "station": {
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "required": [
+                          "address"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "address": {
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/entries": {
+      "post": {
+        "operationId": "EchoEntry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Catalog.Entry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Validated entry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalog.Entry"
+                }
+              }
+            }
+          }
+        },
+        "callbacks": {
+          "notify": {
+            "{$request.header.X-Callback}": {
+              "post": {
+                "operationId": "SendEntry",
+                "requestBody": {
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/Catalog.Entry"
+                      }
+                    }
+                  },
+                  "required": true
+                },
+                "responses": {
+                  "204": {
+                    "description": "Received"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/headers": {
+      "get": {
+        "operationId": "ReadHeaders",
+        "responses": {
+          "204": {
+            "description": "Pagination metadata",
+            "headers": {
+              "X-Page": {
+                "required": true,
+                "schema": {
+                  "$ref": "#/components/schemas/Catalog.Cursor"
+                }
+              },
+              "X-Fields": {
+                "required": true,
+                "explode": true,
+                "schema": {
+                  "$ref": "#/components/schemas/Catalog.Cursor"
+                }
+              },
+              "X-Data": {
+                "required": true,
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "$ref": "#/components/schemas/Catalog.Cursor"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/manifest": {
+      "post": {
+        "operationId": "ValidateManifest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Catalog.PartnerManifest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Accepted"
+          }
+        }
+      }
+    },
+    "/api/catalog/matching": {
+      "post": {
+        "operationId": "MatchAlternatives",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "required": [
+                  "value",
+                  "pairs"
+                ],
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "anyOf": [
+                      {
+                        "minimum": 5,
+                        "type": "number"
+                      },
+                      {
+                        "multipleOf": 2,
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "pairs": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "minItems": 2,
+                      "type": "array",
+                      "items": {
+                        "not": { }
+                      },
+                      "prefixItems": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Accepted"
+          }
+        }
+      }
+    },
+    "/api/catalog/mixed": {
+      "get": {
+        "operationId": "MixedValues",
+        "parameters": [
+          {
+            "name": "region",
+            "in": "cookie",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "terms",
+            "in": "query",
+            "allowEmptyValue": true,
+            "allowReserved": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "point",
+            "in": "query",
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "x"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "label",
+            "in": "header",
+            "required": true,
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/packs": {
+      "post": {
+        "operationId": "CheckPacks",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://example.org/store/dialect/inventory",
+                "required": [
+                  "count"
+                ],
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "minimum": 1,
+                    "type": "integer",
+                    "packSize": 6
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Whole packs"
+          }
+        }
+      }
+    },
+    "/api/catalog/tree": {
+      "post": {
+        "operationId": "ValidateTree",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$id": "https://example.org/store/tree",
+                "$dynamicAnchor": "node",
+                "required": [
+                  "sku"
+                ],
+                "type": "object",
+                "properties": {
+                  "sku": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "children": {
+                    "type": "array",
+                    "items": {
+                      "$dynamicRef": "https://example.org/store/base-tree#node"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Every node is valid"
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/deepObjectqueryExplodedObject": {
+      "get": {
+        "operationId": "ReadDeepObjectqueryExplodedObject",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "query",
+            "style": "deepObject",
+            "explode": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                }
+              }
+            },
+            "example": "item%5Bx%5D=1&item%5By%5D=2"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/formqueryCompactArray": {
+      "get": {
+        "operationId": "ReadFormqueryCompactArray",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "query",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "example": "item=red,tan"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/formqueryCompactObject": {
+      "get": {
+        "operationId": "ReadFormqueryCompactObject",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "query",
+            "explode": false,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                }
+              }
+            },
+            "example": "item=x,1,y,2"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/formqueryCompactString": {
+      "get": {
+        "operationId": "ReadFormqueryCompactString",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "query",
+            "explode": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "item=red",
+            "x-undefined-wire": "item="
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/formqueryExplodedArray": {
+      "get": {
+        "operationId": "ReadFormqueryExplodedArray",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "example": "item=red&item=tan"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/formqueryExplodedObject": {
+      "get": {
+        "operationId": "ReadFormqueryExplodedObject",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "query",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                }
+              }
+            },
+            "example": "x=1&y=2"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/formqueryExplodedString": {
+      "get": {
+        "operationId": "ReadFormqueryExplodedString",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "example": "item=red",
+            "x-undefined-wire": "item="
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/labelpathCompactArray/{item}": {
+      "get": {
+        "operationId": "ReadLabelpathCompactArray",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "style": "label",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "example": ".red,tan"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/labelpathCompactObject/{item}": {
+      "get": {
+        "operationId": "ReadLabelpathCompactObject",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "style": "label",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                }
+              }
+            },
+            "example": ".x,1,y,2"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/labelpathCompactString/{item}": {
+      "get": {
+        "operationId": "ReadLabelpathCompactString",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "style": "label",
+            "schema": {
+              "type": "string"
+            },
+            "example": ".red",
+            "x-undefined-wire": "."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/labelpathExplodedArray/{item}": {
+      "get": {
+        "operationId": "ReadLabelpathExplodedArray",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "style": "label",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "example": ".red.tan"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/labelpathExplodedObject/{item}": {
+      "get": {
+        "operationId": "ReadLabelpathExplodedObject",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "style": "label",
+            "explode": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                }
+              }
+            },
+            "example": ".x=1.y=2"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/labelpathExplodedString/{item}": {
+      "get": {
+        "operationId": "ReadLabelpathExplodedString",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "style": "label",
+            "explode": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": ".red",
+            "x-undefined-wire": "."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/matrixpathCompactArray/{item}": {
+      "get": {
+        "operationId": "ReadMatrixpathCompactArray",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "style": "matrix",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "example": ";item=red,tan"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/matrixpathCompactObject/{item}": {
+      "get": {
+        "operationId": "ReadMatrixpathCompactObject",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "style": "matrix",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                }
+              }
+            },
+            "example": ";item=x,1,y,2"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/matrixpathCompactString/{item}": {
+      "get": {
+        "operationId": "ReadMatrixpathCompactString",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "style": "matrix",
+            "schema": {
+              "type": "string"
+            },
+            "example": ";item=red",
+            "x-undefined-wire": ";item"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/matrixpathExplodedArray/{item}": {
+      "get": {
+        "operationId": "ReadMatrixpathExplodedArray",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "style": "matrix",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "example": ";item=red;item=tan"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/matrixpathExplodedObject/{item}": {
+      "get": {
+        "operationId": "ReadMatrixpathExplodedObject",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "style": "matrix",
+            "explode": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                }
+              }
+            },
+            "example": ";x=1;y=2"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/matrixpathExplodedString/{item}": {
+      "get": {
+        "operationId": "ReadMatrixpathExplodedString",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "style": "matrix",
+            "explode": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": ";item=red",
+            "x-undefined-wire": ";item"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/nested": {
+      "get": {
+        "operationId": "SearchNested",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "required": true,
+            "style": "deepObject",
+            "explode": true,
+            "schema": {
+              "required": [
+                "items"
+              ],
+              "type": "object",
+              "properties": {
+                "items": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "required": [
+                      "sku",
+                      "limits"
+                    ],
+                    "type": "object",
+                    "properties": {
+                      "sku": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "limits": {
+                        "required": [
+                          "counts"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "counts": {
+                            "type": "array",
+                            "items": {
+                              "minimum": 1,
+                              "type": "integer",
+                              "format": "int32"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/pipeDelimitedqueryCompactArray": {
+      "get": {
+        "operationId": "ReadPipeDelimitedqueryCompactArray",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "query",
+            "style": "pipeDelimited",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "example": "item=red%7Ctan"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/pipeDelimitedqueryCompactObject": {
+      "get": {
+        "operationId": "ReadPipeDelimitedqueryCompactObject",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "query",
+            "style": "pipeDelimited",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                }
+              }
+            },
+            "example": "item=x%7C1%7Cy%7C2"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/simpleheaderCompactArray": {
+      "get": {
+        "operationId": "ReadSimpleheaderCompactArray",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "header",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "example": "red,tan"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/simpleheaderCompactObject": {
+      "get": {
+        "operationId": "ReadSimpleheaderCompactObject",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "header",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                }
+              }
+            },
+            "example": "x,1,y,2"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/simpleheaderCompactString": {
+      "get": {
+        "operationId": "ReadSimpleheaderCompactString",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "example": "red",
+            "x-undefined-wire": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/simpleheaderExplodedArray": {
+      "get": {
+        "operationId": "ReadSimpleheaderExplodedArray",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "header",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "example": "red,tan"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/simpleheaderExplodedObject": {
+      "get": {
+        "operationId": "ReadSimpleheaderExplodedObject",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "header",
+            "explode": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                }
+              }
+            },
+            "example": "x=1,y=2"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/simpleheaderExplodedString": {
+      "get": {
+        "operationId": "ReadSimpleheaderExplodedString",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "header",
+            "explode": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "red",
+            "x-undefined-wire": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/simplepathCompactArray/{item}": {
+      "get": {
+        "operationId": "ReadSimplepathCompactArray",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "example": "red,tan"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/simplepathCompactObject/{item}": {
+      "get": {
+        "operationId": "ReadSimplepathCompactObject",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                }
+              }
+            },
+            "example": "x,1,y,2"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/simplepathCompactString/{item}": {
+      "get": {
+        "operationId": "ReadSimplepathCompactString",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "red",
+            "x-undefined-wire": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/simplepathExplodedArray/{item}": {
+      "get": {
+        "operationId": "ReadSimplepathExplodedArray",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "example": "red,tan"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/simplepathExplodedObject/{item}": {
+      "get": {
+        "operationId": "ReadSimplepathExplodedObject",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "explode": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                }
+              }
+            },
+            "example": "x=1,y=2"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/simplepathExplodedString/{item}": {
+      "get": {
+        "operationId": "ReadSimplepathExplodedString",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "explode": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "red",
+            "x-undefined-wire": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/spaceDelimitedqueryCompactArray": {
+      "get": {
+        "operationId": "ReadSpaceDelimitedqueryCompactArray",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "query",
+            "style": "spaceDelimited",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "example": "item=red%20tan"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/wire/spaceDelimitedqueryCompactObject": {
+      "get": {
+        "operationId": "ReadSpaceDelimitedqueryCompactObject",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "query",
+            "style": "spaceDelimited",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                }
+              }
+            },
+            "example": "item=x%201%20y%202"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Values after binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/events/entry": {
+      "post": {
+        "operationId": "EntryChanged",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Catalog.Entry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Recorded"
+          }
+        },
+        "security": [ ]
+      }
+    }
+  },
+  "components": {
+    "pathItems": {
+      "Store.InventoryEvent": {
+        "summary": "Event delivered by a partner",
+        "description": "The receiving application owns the callback endpoint.",
+        "post": {
+          "operationId": "InventoryAdjusted",
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Store.Receipt"
+                }
+              }
+            }
+          },
+          "responses": {
+            "204": {
+              "description": "Acknowledged"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Catalog.Cursor": {
+        "required": [
+          "offset",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        }
+      },
+      "Catalog.DynamicResource1": {
+        "$id": "https://example.org/store/base-tree",
+        "$dynamicAnchor": "node",
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "$dynamicRef": "#node"
+            }
+          }
+        }
+      },
+      "Catalog.Entry": {
+        "required": [
+          "sku"
+        ],
+        "type": "object",
+        "properties": {
+          "sku": {
+            "minLength": 2,
+            "type": "string"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Catalog.Entry"
+            }
+          }
+        }
+      },
+      "Catalog.InventoryDialect": {
+        "$id": "https://example.org/store/dialect/inventory",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$vocabulary": {
+          "https://json-schema.org/draft/2020-12/vocab/core": true,
+          "https://json-schema.org/draft/2020-12/vocab/validation": true,
+          "https://json-schema.org/draft/2020-12/vocab/applicator": true,
+          "https://example.org/store/vocab/inventory": true,
+          "https://example.org/store/vocab/hints": false
+        }
+      },
+      "Catalog.PartnerManifest": {
+        "$id": "https://example.org/store/manifest",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$comment": "Keep the cross-field constraints with the partner contract.",
+        "$defs": {
+          "key": {
+            "pattern": "^[a-z]+$",
+            "type": "string"
+          }
+        },
+        "$anchor": "manifest",
+        "$dynamicAnchor": "node",
+        "unevaluatedProperties": false,
+        "examples": [
+          {
+            "mode": "pickup",
+            "station": "Main",
+            "labels": [
+              "priority"
+            ]
+          }
+        ],
+        "patternProperties": {
+          "^x-": {
+            "type": "integer"
+          }
+        },
+        "dependentRequired": {
+          "attachment": [
+            "owner"
+          ]
+        },
+        "propertyNames": {
+          "pattern": "^[a-z][a-z-]*$"
+        },
+        "dependentSchemas": {
+          "child": {
+            "required": [
+              "owner"
+            ]
+          }
+        },
+        "if": {
+          "properties": {
+            "mode": {
+              "const": "pickup"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "station"
+          ]
+        },
+        "else": {
+          "required": [
+            "address"
+          ]
+        },
+        "title": "Manifest",
+        "required": [
+          "mode",
+          "labels"
+        ],
+        "type": "object",
+        "not": {
+          "required": [
+            "station",
+            "address"
+          ]
+        },
+        "properties": {
+          "mode": {
+            "enum": [
+              "pickup",
+              "delivery"
+            ],
+            "type": "string"
+          },
+          "station": {
+            "type": "string"
+          },
+          "address": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/Catalog.PartnerManifest/$defs/key"
+          },
+          "child": {
+            "$dynamicRef": "#node"
+          },
+          "labels": {
+            "contains": {
+              "const": "priority"
+            },
+            "maxContains": 2,
+            "minContains": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "location": {
+            "minItems": 2,
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "unevaluatedItems": false
+          },
+          "attachment": {
+            "contentEncoding": "base64",
+            "contentMediaType": "application/json",
+            "contentSchema": {
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            },
+            "type": "string"
+          },
+          "extra": { },
+          "forbidden": {
+            "not": { }
+          },
+          "legacy": {
+            "type": "boolean",
+            "default": false,
+            "example": false,
+            "deprecated": true
+          }
+        },
+        "description": "Partner shipment with one or two priority labels",
+        "externalDocs": {
+          "url": "https://example.org/manifest"
+        }
+      },
+      "Exchange.CatalogEvent": {
+        "required": [
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "retry": {
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Exchange.EncodedFilter": {
+        "required": [
+          "filter",
+          "tags"
+        ],
+        "type": "object",
+        "properties": {
+          "filter": {
+            "$ref": "#/components/schemas/Exchange.Filter"
+          },
+          "tags": {
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "Exchange.Entry": {
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "Exchange.Filter": {
+        "required": [
+          "term"
+        ],
+        "type": "object",
+        "properties": {
+          "term": {
+            "maxLength": 24,
+            "minLength": 2,
+            "type": "string"
+          },
+          "tags": {
+            "maxItems": 3,
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "limit": {
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Exchange.GeneralNotice": {
+        "required": [
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "text": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Exchange.Notice": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Exchange.SaleNotice"
+          },
+          {
+            "$ref": "#/components/schemas/Exchange.GeneralNotice"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "sale": "#/components/schemas/Exchange.SaleNotice"
+          },
+          "defaultMapping": "#/components/schemas/GeneralNotice"
+        }
+      },
+      "Exchange.Parcel": {
+        "required": [
+          "document",
+          "recipient",
+          "labels"
+        ],
+        "type": "object",
+        "properties": {
+          "document": {
+            "type": "string",
+            "format": "byte"
+          },
+          "recipient": {
+            "required": [
+              "name",
+              "code"
+            ],
+            "type": "object",
+            "properties": {
+              "name": {
+                "minLength": 2,
+                "type": "string"
+              },
+              "code": {
+                "minimum": 1,
+                "type": "integer",
+                "format": "int32"
+              }
+            },
+            "additionalProperties": false
+          },
+          "labels": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "Exchange.SaleNotice": {
+        "required": [
+          "kind",
+          "price"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "sale",
+            "type": "string"
+          },
+          "price": {
+            "minimum": 0,
+            "type": "number",
+            "format": "decimal"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Exchange.Settings": {
+        "required": [
+          "greeting",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "greeting": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "code": {
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Exchange.Ticket": {
+        "required": [
+          "number",
+          "caption",
+          "note",
+          "labels"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32",
+            "xml": {
+              "name": "id",
+              "nodeType": "attribute"
+            }
+          },
+          "caption": {
+            "required": [
+              "value"
+            ],
+            "type": "object",
+            "properties": {
+              "value": {
+                "minLength": 1,
+                "type": "string",
+                "xml": {
+                  "nodeType": "text"
+                }
+              }
+            },
+            "additionalProperties": false,
+            "xml": {
+              "name": "title",
+              "nodeType": "element"
+            }
+          },
+          "note": {
+            "required": [
+              "value"
+            ],
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "xml": {
+                  "nodeType": "cdata"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "labels": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "minLength": 1,
+              "type": "string",
+              "xml": {
+                "name": "label",
+                "nodeType": "element"
+              }
+            },
+            "xml": {
+              "nodeType": "none"
+            }
+          },
+          "numbers": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "xml": {
+                "name": "n",
+                "nodeType": "element"
+              }
+            },
+            "xml": {
+              "name": "values",
+              "nodeType": "element"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "xml": {
+          "name": "ticket",
+          "namespace": "urn:store:ticket",
+          "prefix": "t",
+          "nodeType": "element"
+        }
+      },
+      "Store.Address": {
+        "required": [
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        }
+      },
+      "Store.BankPayment": {
+        "required": [
+          "kind",
+          "reference"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "bank",
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Store.CardPayment": {
+        "required": [
+          "kind",
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "card",
+            "type": "string"
+          },
+          "token": {
+            "minLength": 2,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Store.ContactChoice": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Store.MailContact"
+          },
+          {
+            "$ref": "#/components/schemas/Store.DeskContact"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "channel",
+          "mapping": {
+            "email": "#/components/schemas/Store.MailContact",
+            "desk": "#/components/schemas/Store.DeskContact"
+          }
+        }
+      },
+      "Store.Courier": {
+        "required": [
+          "mode",
+          "priority"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "const": "Courier",
+            "type": "string"
+          },
+          "priority": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      },
+      "Store.DeskContact": {
+        "required": [
+          "channel",
+          "extension"
+        ],
+        "type": "object",
+        "properties": {
+          "channel": {
+            "const": "desk",
+            "type": "string"
+          },
+          "extension": {
+            "maximum": 999,
+            "minimum": 100,
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Store.FormatCatalog": {
+        "type": "object",
+        "properties": {
+          "duration": {
+            "examples": [
+              "P3DT4H"
+            ],
+            "type": "string",
+            "format": "duration"
+          },
+          "idn-email": {
+            "examples": [
+              "team@bücher.example"
+            ],
+            "type": "string",
+            "format": "idn-email"
+          },
+          "hostname": {
+            "examples": [
+              "shop.example"
+            ],
+            "type": "string",
+            "format": "hostname"
+          },
+          "idn-hostname": {
+            "examples": [
+              "bücher.example"
+            ],
+            "type": "string",
+            "format": "idn-hostname"
+          },
+          "ipv4": {
+            "examples": [
+              "192.0.2.1"
+            ],
+            "type": "string",
+            "format": "ipv4"
+          },
+          "ipv6": {
+            "examples": [
+              "2001:db8::1"
+            ],
+            "type": "string",
+            "format": "ipv6"
+          },
+          "iri": {
+            "examples": [
+              "https://example.org/café"
+            ],
+            "type": "string",
+            "format": "iri"
+          },
+          "iri-reference": {
+            "examples": [
+              "../café"
+            ],
+            "type": "string",
+            "format": "iri-reference"
+          },
+          "uri-template": {
+            "examples": [
+              "/orders/{id}"
+            ],
+            "type": "string",
+            "format": "uri-template"
+          },
+          "json-pointer": {
+            "examples": [
+              "/foo~1bar/0"
+            ],
+            "type": "string",
+            "format": "json-pointer"
+          },
+          "relative-json-pointer": {
+            "examples": [
+              "1/part"
+            ],
+            "type": "string",
+            "format": "relative-json-pointer"
+          },
+          "regex": {
+            "examples": [
+              "^test+$"
+            ],
+            "type": "string",
+            "format": "regex"
+          }
+        }
+      },
+      "Store.LabelInput": {
+        "required": [
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "minLength": 2,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "xml": {
+          "name": "label"
+        }
+      },
+      "Store.Level": {
+        "enum": [
+          -1,
+          0,
+          2
+        ],
+        "type": "integer"
+      },
+      "Store.MailContact": {
+        "required": [
+          "channel",
+          "address"
+        ],
+        "type": "object",
+        "properties": {
+          "channel": {
+            "const": "email",
+            "type": "string"
+          },
+          "address": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Store.Order": {
+        "required": [
+          "id",
+          "reference",
+          "status",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Store.OrderStatus"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Store.OrderInput": {
+        "required": [
+          "reference",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "reference": {
+            "maxLength": 30,
+            "minLength": 3,
+            "pattern": "^[A-Za-z0-9-]+$",
+            "type": "string"
+          },
+          "quantity": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "tags": {
+            "maxItems": 3,
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "minLength": 2,
+              "type": "string"
+            }
+          },
+          "address": {
+            "$ref": "#/components/schemas/Store.Address"
+          },
+          "delivery": {
+            "oneOf": [
+              {
+                "required": [
+                  "pickup"
+                ],
+                "type": "object",
+                "properties": {
+                  "pickup": {
+                    "minLength": 2,
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "required": [
+                  "shipTo"
+                ],
+                "type": "object",
+                "properties": {
+                  "shipTo": {
+                    "$ref": "#/components/schemas/Store.Address"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "weights": {
+            "minProperties": 1,
+            "type": "object",
+            "additionalProperties": {
+              "multipleOf": 0.5,
+              "maximum": 500,
+              "exclusiveMinimum": 0,
+              "type": "number"
+            }
+          },
+          "labels": {
+            "maxProperties": 3,
+            "type": "object",
+            "properties": {
+              "primary": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": {
+              "minLength": 2,
+              "type": "string"
+            }
+          },
+          "metadata": {
+            "allOf": [
+              {
+                "required": [
+                  "source"
+                ],
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "maxLength": 2,
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "revision": {
+                    "enum": [
+                      0,
+                      1,
+                      2
+                    ],
+                    "type": "integer"
+                  },
+                  "source": {
+                    "pattern": "^[^!]*$",
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "Store.OrderStatus": {
+        "enum": [
+          "pending",
+          "in-progress",
+          "completed"
+        ],
+        "type": "string"
+      },
+      "Store.Payment": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Store.CardPayment"
+          },
+          {
+            "$ref": "#/components/schemas/Store.BankPayment"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "card": "#/components/schemas/Store.CardPayment",
+            "bank": "#/components/schemas/Store.BankPayment"
+          }
+        }
+      },
+      "Store.Pickup": {
+        "required": [
+          "mode",
+          "station"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "enum": [
+              "Pickup"
+            ],
+            "type": "string"
+          },
+          "station": {
+            "minLength": 2,
+            "type": "string"
+          }
+        }
+      },
+      "Store.Problem": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "Store.Product": {
+        "required": [
+          "id",
+          "sku",
+          "secret"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "readOnly": true
+          },
+          "sku": {
+            "maxLength": 10,
+            "minLength": 1,
+            "pattern": "^[a-z]+$",
+            "type": "string"
+          },
+          "secret": {
+            "minLength": 2,
+            "type": "string",
+            "format": "password",
+            "writeOnly": true
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "revision": {
+            "maximum": 10,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int64"
+          },
+          "discount": {
+            "exclusiveMaximum": 1,
+            "exclusiveMinimum": 0,
+            "type": "number",
+            "format": "float"
+          },
+          "price": {
+            "multipleOf": 0.01,
+            "type": "number",
+            "format": "decimal"
+          },
+          "size": {
+            "type": "number",
+            "format": "double"
+          },
+          "stamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "time": {
+            "type": "string",
+            "format": "time"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "relative": {
+            "type": "string",
+            "format": "uri-reference"
+          },
+          "attachment": {
+            "contentEncoding": "base64",
+            "type": "string",
+            "format": "byte"
+          },
+          "categories": {
+            "maxItems": 2,
+            "minItems": 1,
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Store.Level"
+            }
+          },
+          "metadata": {
+            "maxProperties": 2,
+            "minProperties": 1,
+            "type": "object"
+          },
+          "anything": { },
+          "child": {
+            "$ref": "#/components/schemas/Store.ProductNode"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Store.ProductNode": {
+        "required": [
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Store.ProductNode"
+            }
+          }
+        }
+      },
+      "Store.Receipt": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "Store.SearchValue": {
+        "oneOf": [
+          {
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "minimum": 0,
+            "type": "integer",
+            "format": "int64"
+          }
+        ]
+      },
+      "Store.Shipment": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Store.Pickup"
+          },
+          {
+            "$ref": "#/components/schemas/Store.Courier"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "mode"
+        }
+      },
+      "Store.Stock": {
+        "required": [
+          "limit",
+          "level"
+        ],
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "level": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Store.Level"
+            }
+          }
+        }
+      },
+      "Store.Zone": {
+        "enum": [
+          "north-east",
+          "south"
+        ],
+        "type": "string"
+      },
+      "Warehouse.Attributes": {
+        "maxProperties": 3,
+        "minProperties": 1,
+        "type": "object"
+      },
+      "Warehouse.Batch": {
+        "required": [
+          "id",
+          "secret",
+          "issued",
+          "day",
+          "time",
+          "link",
+          "data",
+          "ratio",
+          "total",
+          "price",
+          "sequence",
+          "memo"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "readOnly": true
+          },
+          "secret": {
+            "minLength": 2,
+            "type": "string",
+            "writeOnly": true
+          },
+          "issued": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "time": {
+            "type": "string",
+            "format": "time"
+          },
+          "link": {
+            "type": "string",
+            "format": "uri"
+          },
+          "data": {
+            "type": "string",
+            "format": "byte"
+          },
+          "ratio": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number",
+            "format": "float"
+          },
+          "total": {
+            "exclusiveMaximum": 10,
+            "type": "number",
+            "format": "double"
+          },
+          "price": {
+            "multipleOf": 0.01,
+            "type": "number",
+            "format": "decimal"
+          },
+          "sequence": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "memo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "raw": { },
+          "matrix": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "Warehouse.Bin": {
+        "required": [
+          "zone",
+          "limit",
+          "states",
+          "weights"
+        ],
+        "type": "object",
+        "properties": {
+          "zone": {
+            "$ref": "#/components/schemas/Warehouse.Zone"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "states": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Warehouse.State"
+            }
+          },
+          "weights": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "$ref": "#/components/schemas/Warehouse.State"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Warehouse.Failure": {
+        "required": [
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Warehouse.Node": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Warehouse.Node"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "Warehouse.State": {
+        "enum": [
+          -1,
+          0,
+          3
+        ],
+        "type": "integer"
+      },
+      "Warehouse.Variant": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "array",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/schemas/Warehouse.Node"
+          }
+        ]
+      },
+      "Warehouse.Zone": {
+        "enum": [
+          "north-east",
+          "south"
+        ],
+        "type": "string"
+      }
+    },
+    "responses": {
+      "Store.Order": {
+        "description": "Details",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Store.Order"
+            }
+          }
+        }
+      },
+      "Store.Orders": {
+        "description": "Matching orders",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Store.Order"
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "Store.matrixpathCompactString": {
+        "name": "item",
+        "in": "path",
+        "required": true,
+        "style": "matrix",
+        "schema": {
+          "type": "string"
+        },
+        "example": ";item=red",
+        "x-undefined-wire": ";item"
+      },
+      "Store.matrixpathCompactArray": {
+        "name": "item",
+        "in": "path",
+        "required": true,
+        "style": "matrix",
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "example": ";item=red,tan"
+      },
+      "Store.matrixpathCompactObject": {
+        "name": "item",
+        "in": "path",
+        "required": true,
+        "style": "matrix",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer"
+            },
+            "y": {
+              "type": "integer"
+            }
+          }
+        },
+        "example": ";item=x,1,y,2"
+      },
+      "Store.matrixpathExplodedString": {
+        "name": "item",
+        "in": "path",
+        "required": true,
+        "style": "matrix",
+        "explode": true,
+        "schema": {
+          "type": "string"
+        },
+        "example": ";item=red",
+        "x-undefined-wire": ";item"
+      },
+      "Store.matrixpathExplodedArray": {
+        "name": "item",
+        "in": "path",
+        "required": true,
+        "style": "matrix",
+        "explode": true,
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "example": ";item=red;item=tan"
+      },
+      "Store.matrixpathExplodedObject": {
+        "name": "item",
+        "in": "path",
+        "required": true,
+        "style": "matrix",
+        "explode": true,
+        "schema": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer"
+            },
+            "y": {
+              "type": "integer"
+            }
+          }
+        },
+        "example": ";x=1;y=2"
+      },
+      "Store.labelpathCompactString": {
+        "name": "item",
+        "in": "path",
+        "required": true,
+        "style": "label",
+        "schema": {
+          "type": "string"
+        },
+        "example": ".red",
+        "x-undefined-wire": "."
+      },
+      "Store.labelpathCompactArray": {
+        "name": "item",
+        "in": "path",
+        "required": true,
+        "style": "label",
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "example": ".red,tan"
+      },
+      "Store.labelpathCompactObject": {
+        "name": "item",
+        "in": "path",
+        "required": true,
+        "style": "label",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer"
+            },
+            "y": {
+              "type": "integer"
+            }
+          }
+        },
+        "example": ".x,1,y,2"
+      },
+      "Store.labelpathExplodedString": {
+        "name": "item",
+        "in": "path",
+        "required": true,
+        "style": "label",
+        "explode": true,
+        "schema": {
+          "type": "string"
+        },
+        "example": ".red",
+        "x-undefined-wire": "."
+      },
+      "Store.labelpathExplodedArray": {
+        "name": "item",
+        "in": "path",
+        "required": true,
+        "style": "label",
+        "explode": true,
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "example": ".red.tan"
+      },
+      "Store.labelpathExplodedObject": {
+        "name": "item",
+        "in": "path",
+        "required": true,
+        "style": "label",
+        "explode": true,
+        "schema": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer"
+            },
+            "y": {
+              "type": "integer"
+            }
+          }
+        },
+        "example": ".x=1.y=2"
+      },
+      "Store.simpleheaderCompactString": {
+        "name": "item",
+        "in": "header",
+        "schema": {
+          "type": "string"
+        },
+        "example": "red",
+        "x-undefined-wire": ""
+      },
+      "Store.simpleheaderCompactArray": {
+        "name": "item",
+        "in": "header",
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "example": "red,tan"
+      },
+      "Store.simpleheaderCompactObject": {
+        "name": "item",
+        "in": "header",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer"
+            },
+            "y": {
+              "type": "integer"
+            }
+          }
+        },
+        "example": "x,1,y,2"
+      },
+      "Store.simpleheaderExplodedString": {
+        "name": "item",
+        "in": "header",
+        "explode": true,
+        "schema": {
+          "type": "string"
+        },
+        "example": "red",
+        "x-undefined-wire": ""
+      },
+      "Store.simpleheaderExplodedArray": {
+        "name": "item",
+        "in": "header",
+        "explode": true,
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "example": "red,tan"
+      },
+      "Store.simpleheaderExplodedObject": {
+        "name": "item",
+        "in": "header",
+        "explode": true,
+        "schema": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer"
+            },
+            "y": {
+              "type": "integer"
+            }
+          }
+        },
+        "example": "x=1,y=2"
+      },
+      "Store.simplepathCompactString": {
+        "name": "item",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "example": "red",
+        "x-undefined-wire": ""
+      },
+      "Store.simplepathCompactArray": {
+        "name": "item",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "example": "red,tan"
+      },
+      "Store.simplepathCompactObject": {
+        "name": "item",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer"
+            },
+            "y": {
+              "type": "integer"
+            }
+          }
+        },
+        "example": "x,1,y,2"
+      },
+      "Store.simplepathExplodedString": {
+        "name": "item",
+        "in": "path",
+        "required": true,
+        "explode": true,
+        "schema": {
+          "type": "string"
+        },
+        "example": "red",
+        "x-undefined-wire": ""
+      },
+      "Store.simplepathExplodedArray": {
+        "name": "item",
+        "in": "path",
+        "required": true,
+        "explode": true,
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "example": "red,tan"
+      },
+      "Store.simplepathExplodedObject": {
+        "name": "item",
+        "in": "path",
+        "required": true,
+        "explode": true,
+        "schema": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer"
+            },
+            "y": {
+              "type": "integer"
+            }
+          }
+        },
+        "example": "x=1,y=2"
+      },
+      "Store.formqueryCompactString": {
+        "name": "item",
+        "in": "query",
+        "explode": false,
+        "schema": {
+          "type": "string"
+        },
+        "example": "item=red",
+        "x-undefined-wire": "item="
+      },
+      "Store.formqueryCompactArray": {
+        "name": "item",
+        "in": "query",
+        "explode": false,
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "example": "item=red,tan"
+      },
+      "Store.formqueryCompactObject": {
+        "name": "item",
+        "in": "query",
+        "explode": false,
+        "schema": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer"
+            },
+            "y": {
+              "type": "integer"
+            }
+          }
+        },
+        "example": "item=x,1,y,2"
+      },
+      "Store.formqueryExplodedString": {
+        "name": "item",
+        "in": "query",
+        "schema": {
+          "type": "string"
+        },
+        "example": "item=red",
+        "x-undefined-wire": "item="
+      },
+      "Store.formqueryExplodedArray": {
+        "name": "item",
+        "in": "query",
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "example": "item=red&item=tan"
+      },
+      "Store.formqueryExplodedObject": {
+        "name": "item",
+        "in": "query",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer"
+            },
+            "y": {
+              "type": "integer"
+            }
+          }
+        },
+        "example": "x=1&y=2"
+      },
+      "Store.spaceDelimitedqueryCompactArray": {
+        "name": "item",
+        "in": "query",
+        "style": "spaceDelimited",
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "example": "item=red%20tan"
+      },
+      "Store.spaceDelimitedqueryCompactObject": {
+        "name": "item",
+        "in": "query",
+        "style": "spaceDelimited",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer"
+            },
+            "y": {
+              "type": "integer"
+            }
+          }
+        },
+        "example": "item=x%201%20y%202"
+      },
+      "Store.pipeDelimitedqueryCompactArray": {
+        "name": "item",
+        "in": "query",
+        "style": "pipeDelimited",
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "example": "item=red%7Ctan"
+      },
+      "Store.pipeDelimitedqueryCompactObject": {
+        "name": "item",
+        "in": "query",
+        "style": "pipeDelimited",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer"
+            },
+            "y": {
+              "type": "integer"
+            }
+          }
+        },
+        "example": "item=x%7C1%7Cy%7C2"
+      },
+      "Store.deepObjectqueryExplodedObject": {
+        "name": "item",
+        "in": "query",
+        "style": "deepObject",
+        "explode": true,
+        "schema": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer"
+            },
+            "y": {
+              "type": "integer"
+            }
+          }
+        },
+        "example": "item%5Bx%5D=1&item%5By%5D=2"
+      },
+      "Store.OrderId": {
+        "name": "orderId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "examples": {
+      "Store.OrderExample": {
+        "summary": "Small order",
+        "description": "A minimal valid write",
+        "value": {
+          "reference": "EX-001",
+          "quantity": 2
+        }
+      },
+      "Store.RemoteOrder": {
+        "summary": "External order fixture",
+        "externalValue": "https://example.org/fixtures/order.json"
+      },
+      "Exchange.Multiple": {
+        "summary": "Repeated tags",
+        "dataValue": {
+          "term": "red pen",
+          "tags": [
+            "a",
+            "b"
+          ]
+        },
+        "serializedValue": "term=red+pen&tags=a&tags=b"
+      }
+    },
+    "requestBodies": {
+      "Store.OrderInput": {
+        "description": "Order creation or replacement payload",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Store.OrderInput"
+            },
+            "examples": {
+              "small": {
+                "$ref": "#/components/examples/Store.OrderExample"
+              },
+              "remote": {
+                "$ref": "#/components/examples/Store.RemoteOrder"
+              }
+            }
+          }
+        },
+        "required": true
+      }
+    },
+    "headers": {
+      "Store.ETag": {
+        "description": "Version of the order",
+        "required": true,
+        "style": "simple",
+        "schema": {
+          "type": "string"
+        },
+        "example": "\"v1\""
+      }
+    },
+    "securitySchemes": {
+      "StoreRole": {
+        "type": "apiKey",
+        "description": "Development role",
+        "name": "X-Store-Role",
+        "in": "header"
+      },
+      "Certificate": {
+        "type": "mutualTLS"
+      },
+      "Partner": {
+        "type": "oauth2",
+        "flows": {
+          "implicit": {
+            "authorizationUrl": "https://identity.example.org/authorize",
+            "refreshUrl": "https://identity.example.org/refresh",
+            "scopes": {
+              "orders": "Read orders"
+            }
+          },
+          "password": {
+            "tokenUrl": "https://identity.example.org/token",
+            "refreshUrl": "https://identity.example.org/refresh",
+            "scopes": {
+              "orders": "Read orders"
+            }
+          },
+          "clientCredentials": {
+            "tokenUrl": "https://identity.example.org/token",
+            "refreshUrl": "https://identity.example.org/refresh",
+            "scopes": {
+              "orders": "Read orders"
+            }
+          },
+          "authorizationCode": {
+            "authorizationUrl": "https://identity.example.org/authorize",
+            "tokenUrl": "https://identity.example.org/token",
+            "refreshUrl": "https://identity.example.org/refresh",
+            "scopes": {
+              "orders": "Read orders",
+              "manage": "Manage orders"
+            }
+          }
+        }
+      },
+      "Shop": {
+        "type": "oauth2",
+        "flows": {
+          "clientCredentials": {
+            "tokenUrl": "https://example.org/token",
+            "scopes": {
+              "inventory": "Read inventory"
+            }
+          },
+          "deviceAuthorization": {
+            "tokenUrl": "https://example.org/token",
+            "refreshUrl": "https://example.org/refresh",
+            "deviceAuthorizationUrl": "https://example.org/device",
+            "scopes": {
+              "inventory": "Read inventory",
+              "export": "Export inventory"
+            }
+          }
+        }
+      },
+      "Role": {
+        "type": "apiKey",
+        "name": "X-Store-Role",
+        "in": "header"
+      },
+      "ClientKey": {
+        "type": "apiKey",
+        "name": "key",
+        "in": "query"
+      },
+      "Session": {
+        "type": "apiKey",
+        "name": "store-session",
+        "in": "cookie"
+      },
+      "Directory": {
+        "type": "openIdConnect",
+        "openIdConnectUrl": "https://identity.example.org/.well-known/openid-configuration"
+      },
+      "ShopAlias": {
+        "$ref": "#/components/securitySchemes/Shop"
+      },
+      "Bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      },
+      "Legacy": {
+        "type": "http",
+        "scheme": "basic",
+        "deprecated": true
+      }
+    },
+    "links": {
+      "Store.OrderById": {
+        "operationId": "GetOrder",
+        "parameters": {
+          "orderId": "$response.body#/id"
+        },
+        "description": "Read the created resource",
+        "server": {
+          "url": "https://east.example.org/api/v1"
+        }
+      }
+    },
+    "callbacks": {
+      "Store.OrderNotification": {
+        "{$request.body#/notifyUrl}": {
+          "post": {
+            "operationId": "ReceiveNotification",
+            "requestBody": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Store.Receipt"
+                  }
+                }
+              },
+              "required": true
+            },
+            "responses": {
+              "204": {
+                "description": "Delivered"
+              }
+            }
+          }
+        }
+      }
+    },
+    "mediaTypes": {
+      "Exchange.FilterJson": {
+        "schema": {
+          "$ref": "#/components/schemas/Exchange.Filter"
+        },
+        "examples": {
+          "find": {
+            "dataValue": {
+              "term": "pen"
+            },
+            "serializedValue": "{\"term\":\"pen\"}"
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Catalog",
+      "summary": "Product catalog",
+      "parent": "Exchange",
+      "kind": "nav"
+    },
+    {
+      "name": "ChangeOrderStatusCommandEndpoint"
+    },
+    {
+      "name": "CheckAliasQueryEndpoint"
+    },
+    {
+      "name": "CheckAnonymousQueryEndpoint"
+    },
+    {
+      "name": "CheckAnyUserQueryEndpoint"
+    },
+    {
+      "name": "CheckBasicQueryEndpoint"
+    },
+    {
+      "name": "CheckBearerQueryEndpoint"
+    },
+    {
+      "name": "CheckCertificateQueryEndpoint"
+    },
+    {
+      "name": "CheckCombinedQueryEndpoint"
+    },
+    {
+      "name": "CheckContactQueryEndpoint"
+    },
+    {
+      "name": "CheckEitherQueryEndpoint"
+    },
+    {
+      "name": "CheckFormatsCommandEndpoint"
+    },
+    {
+      "name": "CheckGuestQueryEndpoint"
+    },
+    {
+      "name": "CheckHeaderQueryEndpoint"
+    },
+    {
+      "name": "CheckInheritedQueryEndpoint"
+    },
+    {
+      "name": "CheckKeysQueryEndpoint"
+    },
+    {
+      "name": "CheckNestedQueryEndpoint"
+    },
+    {
+      "name": "CheckNoScopeQueryEndpoint"
+    },
+    {
+      "name": "CheckPacksCommandEndpoint"
+    },
+    {
+      "name": "CheckPartnerCertificateQueryEndpoint"
+    },
+    {
+      "name": "CheckPartnerQueryEndpoint"
+    },
+    {
+      "name": "CheckQueryKeyQueryEndpoint"
+    },
+    {
+      "name": "CheckReaderQueryEndpoint"
+    },
+    {
+      "name": "CheckRoleAlternativesQueryEndpoint"
+    },
+    {
+      "name": "CheckScopedPolicyQueryEndpoint"
+    },
+    {
+      "name": "CheckSessionKeyQueryEndpoint"
+    },
+    {
+      "name": "CheckSignedExportQueryEndpoint"
+    },
+    {
+      "name": "CheckTreeCommandEndpoint"
+    },
+    {
+      "name": "CheckWarehouseQueryEndpoint"
+    },
+    {
+      "name": "ClassifyValueCommandEndpoint"
+    },
+    {
+      "name": "CountEntriesCommandEndpoint"
+    },
+    {
+      "name": "CountEventsCommandEndpoint"
+    },
+    {
+      "name": "CreateOrderCommandEndpoint"
+    },
+    {
+      "name": "DeleteOrderCommandEndpoint"
+    },
+    {
+      "name": "DownloadQueryEndpoint"
+    },
+    {
+      "name": "EchoEntryCommandEndpoint"
+    },
+    {
+      "name": "EchoNoticeCommandEndpoint"
+    },
+    {
+      "name": "EchoTicketCommandEndpoint"
+    },
+    {
+      "name": "EchoVariantCommandEndpoint"
+    },
+    {
+      "name": "EntryChangedCommandEndpoint"
+    },
+    {
+      "name": "Examples",
+      "description": "Documented protocol examples"
+    },
+    {
+      "name": "Exchange",
+      "summary": "Store exchange",
+      "kind": "nav"
+    },
+    {
+      "name": "ExportInventoryQueryEndpoint"
+    },
+    {
+      "name": "GetDeliveryQueryEndpoint"
+    },
+    {
+      "name": "GetHealthQueryEndpoint"
+    },
+    {
+      "name": "GetOrderQueryEndpoint"
+    },
+    {
+      "name": "GetSummaryQueryEndpoint"
+    },
+    {
+      "name": "HashFileCommandEndpoint"
+    },
+    {
+      "name": "InspectBinQueryEndpoint"
+    },
+    {
+      "name": "InspectOrdersQueryEndpoint"
+    },
+    {
+      "name": "Internal",
+      "summary": "Warehouse staff",
+      "kind": "audience"
+    },
+    {
+      "name": "Live",
+      "summary": "Realtime",
+      "kind": "badge"
+    },
+    {
+      "name": "ManageInventoryQueryEndpoint"
+    },
+    {
+      "name": "MatchAlternativesCommandEndpoint"
+    },
+    {
+      "name": "MixedValuesQueryEndpoint"
+    },
+    {
+      "name": "OrderMethodsQueryEndpoint"
+    },
+    {
+      "name": "Orders",
+      "description": "Sales orders",
+      "externalDocs": {
+        "description": "Order lifecycle",
+        "url": "https://example.org/store/orders"
+      }
+    },
+    {
+      "name": "PurgeCatalogCommandEndpoint"
+    },
+    {
+      "name": "ReadCatalogLinesQueryEndpoint"
+    },
+    {
+      "name": "ReadCompactQueryEndpoint"
+    },
+    {
+      "name": "ReadCookiesQueryEndpoint"
+    },
+    {
+      "name": "ReadDeepObjectqueryExplodedObjectQueryEndpoint"
+    },
+    {
+      "name": "ReadDirectoryQueryEndpoint"
+    },
+    {
+      "name": "ReadEncodedQueryEndpoint"
+    },
+    {
+      "name": "ReadFormqueryCompactArrayQueryEndpoint"
+    },
+    {
+      "name": "ReadFormqueryCompactObjectQueryEndpoint"
+    },
+    {
+      "name": "ReadFormqueryCompactStringQueryEndpoint"
+    },
+    {
+      "name": "ReadFormqueryExplodedArrayQueryEndpoint"
+    },
+    {
+      "name": "ReadFormqueryExplodedObjectQueryEndpoint"
+    },
+    {
+      "name": "ReadFormqueryExplodedStringQueryEndpoint"
+    },
+    {
+      "name": "ReadHeadersQueryEndpoint"
+    },
+    {
+      "name": "ReadInventoryQueryEndpoint"
+    },
+    {
+      "name": "ReadJsonSelectionQueryEndpoint"
+    },
+    {
+      "name": "ReadLabelCommandEndpoint"
+    },
+    {
+      "name": "ReadLabelpathCompactArrayQueryEndpoint"
+    },
+    {
+      "name": "ReadLabelpathCompactObjectQueryEndpoint"
+    },
+    {
+      "name": "ReadLabelpathCompactStringQueryEndpoint"
+    },
+    {
+      "name": "ReadLabelpathExplodedArrayQueryEndpoint"
+    },
+    {
+      "name": "ReadLabelpathExplodedObjectQueryEndpoint"
+    },
+    {
+      "name": "ReadLabelpathExplodedStringQueryEndpoint"
+    },
+    {
+      "name": "ReadMatrixpathCompactArrayQueryEndpoint"
+    },
+    {
+      "name": "ReadMatrixpathCompactObjectQueryEndpoint"
+    },
+    {
+      "name": "ReadMatrixpathCompactStringQueryEndpoint"
+    },
+    {
+      "name": "ReadMatrixpathExplodedArrayQueryEndpoint"
+    },
+    {
+      "name": "ReadMatrixpathExplodedObjectQueryEndpoint"
+    },
+    {
+      "name": "ReadMatrixpathExplodedStringQueryEndpoint"
+    },
+    {
+      "name": "ReadOptionalQueryEndpoint"
+    },
+    {
+      "name": "ReadParcelCommandEndpoint"
+    },
+    {
+      "name": "ReadPartsCommandEndpoint"
+    },
+    {
+      "name": "ReadPipeDelimitedqueryCompactArrayQueryEndpoint"
+    },
+    {
+      "name": "ReadPipeDelimitedqueryCompactObjectQueryEndpoint"
+    },
+    {
+      "name": "ReadPreferenceQueryEndpoint"
+    },
+    {
+      "name": "ReadPublicQueryEndpoint"
+    },
+    {
+      "name": "ReadRemarkQueryEndpoint"
+    },
+    {
+      "name": "ReadSearchPathQueryEndpoint"
+    },
+    {
+      "name": "ReadSelectionQueryEndpoint"
+    },
+    {
+      "name": "ReadSimpleheaderCompactArrayQueryEndpoint"
+    },
+    {
+      "name": "ReadSimpleheaderCompactObjectQueryEndpoint"
+    },
+    {
+      "name": "ReadSimpleheaderCompactStringQueryEndpoint"
+    },
+    {
+      "name": "ReadSimpleheaderExplodedArrayQueryEndpoint"
+    },
+    {
+      "name": "ReadSimpleheaderExplodedObjectQueryEndpoint"
+    },
+    {
+      "name": "ReadSimpleheaderExplodedStringQueryEndpoint"
+    },
+    {
+      "name": "ReadSimplepathCompactArrayQueryEndpoint"
+    },
+    {
+      "name": "ReadSimplepathCompactObjectQueryEndpoint"
+    },
+    {
+      "name": "ReadSimplepathCompactStringQueryEndpoint"
+    },
+    {
+      "name": "ReadSimplepathExplodedArrayQueryEndpoint"
+    },
+    {
+      "name": "ReadSimplepathExplodedObjectQueryEndpoint"
+    },
+    {
+      "name": "ReadSimplepathExplodedStringQueryEndpoint"
+    },
+    {
+      "name": "ReadSpaceDelimitedqueryCompactArrayQueryEndpoint"
+    },
+    {
+      "name": "ReadSpaceDelimitedqueryCompactObjectQueryEndpoint"
+    },
+    {
+      "name": "ReceiveEventsCommandEndpoint"
+    },
+    {
+      "name": "ReceiveNumbersCommandEndpoint"
+    },
+    {
+      "name": "RegisterBatchCommandEndpoint"
+    },
+    {
+      "name": "RelayEntriesCommandEndpoint"
+    },
+    {
+      "name": "ReplaceAttributesCommandEndpoint"
+    },
+    {
+      "name": "ReplaceRemarkCommandEndpoint"
+    },
+    {
+      "name": "SaveMetricsCommandEndpoint"
+    },
+    {
+      "name": "SearchNestedQueryEndpoint"
+    },
+    {
+      "name": "SearchOrdersQueryEndpoint"
+    },
+    {
+      "name": "SelectAccountQueryEndpoint"
+    },
+    {
+      "name": "SelectRepresentationQueryEndpoint"
+    },
+    {
+      "name": "StoreAttachmentsCommandEndpoint"
+    },
+    {
+      "name": "StreamEntriesCommandEndpoint"
+    },
+    {
+      "name": "SubmitCommandEndpoint"
+    },
+    {
+      "name": "SubmitFiltersCommandEndpoint"
+    },
+    {
+      "name": "SubmitPaymentCommandEndpoint"
+    },
+    {
+      "name": "TraceCatalogQueryEndpoint"
+    },
+    {
+      "name": "UpdateOrderCommandEndpoint"
+    },
+    {
+      "name": "UploadManifestCommandEndpoint"
+    },
+    {
+      "name": "ValidateManifestCommandEndpoint"
+    },
+    {
+      "name": "ValidateTreeCommandEndpoint"
+    },
+    {
+      "name": "WriteRemarkCommandEndpoint"
+    }
+  ],
+  "webhooks": {
+    "inventoryAdjusted": {
+      "$ref": "#/components/pathItems/Store.InventoryEvent"
+    },
+    "entryChanged": {
+      "post": {
+        "operationId": "EntryChanged",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Catalog.Entry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Recorded"
+          }
+        },
+        "security": [ ]
+      }
+    }
+  }
+}

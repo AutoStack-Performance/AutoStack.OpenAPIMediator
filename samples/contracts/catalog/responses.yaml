@@ -1,0 +1,10 @@
+entry:
+  description: Validated entry
+  content:
+    application/json:
+      schema: { $ref: './models/Entry.json' }
+wire:
+  description: Values after binding
+  content:
+    application/json:
+      schema: {type: string}

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OpenApiMediatorGenerate>Models;Queries</OpenApiMediatorGenerate>
+  </PropertyGroup>
+  <ItemGroup>
+    <OpenApiMediatorDocument Include="../contracts/hello.yaml" Name="Hello" Namespace="Greetings" />
+    <PackageReference Include="Mediator.Abstractions" />
+  </ItemGroup>
+</Project>

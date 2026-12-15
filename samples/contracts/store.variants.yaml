@@ -1,0 +1,61 @@
+# Alternatives that cannot occupy the same field as the primary example.
+openapi: 3.1.2
+info:
+  title: Store partner contract alternatives
+  version: '1.0'
+  license: { name: Partner terms, url: 'https://example.org/terms' }
+paths:
+  /exchange/{id}:
+    $ref: '#/components/pathItems/Exchange'
+components:
+  pathItems:
+    Exchange:
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      post:
+        operationId: Exchange
+        x-openapi-mediator: { generate: false }
+        parameters:
+          - { name: source, in: query, schema: { type: string } }
+          - { name: method, in: query, schema: { type: string } }
+          - { name: status, in: query, schema: { type: string } }
+          - { name: from, in: query, schema: { type: string } }
+          - { name: request, in: query, schema: { type: string } }
+          - { name: response, in: query, schema: { type: string } }
+          - { name: origin, in: query, schema: { type: string } }
+          - { name: fragment, in: query, schema: { type: string } }
+          - { name: data, in: query, schema: { type: object }, style: form, explode: false }
+          - { name: X-Trace, in: header, schema: { type: string } }
+        requestBody:
+          content:
+            application/json:
+              schema: { type: object, properties: { reference: { type: string } } }
+        responses:
+          '200':
+            description: Exchange metadata
+            headers:
+              X-Receipt: { schema: { type: string } }
+            content:
+              application/json:
+                schema: { type: object, properties: { reference: { type: string } } }
+            links:
+              follow:
+                operationId: Exchange
+                parameters:
+                  id: '$request.path.id'
+                  source: '$url'
+                  method: '$method'
+                  status: '$statusCode'
+                  from: '$request.query.source'
+                  request: '$request.header.X-Trace'
+                  response: '$response.header.X-Receipt'
+                  origin: 'original-{$request.body#/reference}'
+                  fragment: '$response.body#/reference'
+                requestBody: '$response.body'
+  examples:
+    Catalog:
+      externalValue: https://example.org/catalog.json
+  schemas:
+    Linked:
+      $ref: './store.openapi.yaml#/components/schemas/Order'
+      description: External references are documented separately and rejected by the compiler.

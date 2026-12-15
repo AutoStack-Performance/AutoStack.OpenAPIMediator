@@ -1,0 +1,1851 @@
+{
+  "summary": {
+    "exported": 132,
+    "matched": 132,
+    "missing": [],
+    "extra": [],
+    "exclusions": {
+      "POST /api/v1/partners/{segment}/{area}": false,
+      "TRACE /api/v1/examples/diagnostics": false
+    },
+    "emptySchemas": [],
+    "omittedFrom31": [
+      "PURGE /api/exchange/catalog",
+      "QUERY /api/exchange/catalog",
+      "REPORT /api/exchange/catalog"
+    ],
+    "versionOnlyDifference": false,
+    "counts": {
+      "secured": 73,
+      "parameters": 77,
+      "responses": 190,
+      "headers": 19,
+      "shared_parameters": 77,
+      "bodies": 38
+    },
+    "differences": {}
+  },
+  "documents": {
+    "store.openapi.yaml": {
+      "jsonSchemaDialect": {
+        "source": "https://spec.openapis.org/oas/3.1/dialect/base",
+        "exported": null
+      },
+      "servers": {
+        "source": [
+          {
+            "url": "/api/v1",
+            "description": "Local Store host"
+          },
+          {
+            "url": "https://{region}.example.org:{port}/api/v1",
+            "description": "Example regional deployment",
+            "variables": {
+              "region": {
+                "default": "east",
+                "enum": [
+                  "east",
+                  "west"
+                ],
+                "description": "Regional host"
+              },
+              "port": {
+                "default": "443",
+                "description": "TLS port"
+              }
+            }
+          }
+        ],
+        "exported": [
+          {
+            "url": "http://localhost"
+          }
+        ]
+      },
+      "tags": {
+        "source": [
+          {
+            "name": "Orders",
+            "description": "Sales orders",
+            "externalDocs": {
+              "description": "Order lifecycle",
+              "url": "https://example.org/store/orders"
+            }
+          },
+          {
+            "name": "Examples",
+            "description": "Documented protocol examples"
+          }
+        ],
+        "exported": [
+          {
+            "name": "Catalog",
+            "summary": "Product catalog",
+            "parent": "Exchange",
+            "kind": "nav"
+          },
+          {
+            "name": "ChangeOrderStatusCommandEndpoint"
+          },
+          {
+            "name": "CheckAliasQueryEndpoint"
+          },
+          {
+            "name": "CheckAnonymousQueryEndpoint"
+          },
+          {
+            "name": "CheckAnyUserQueryEndpoint"
+          },
+          {
+            "name": "CheckBasicQueryEndpoint"
+          },
+          {
+            "name": "CheckBearerQueryEndpoint"
+          },
+          {
+            "name": "CheckCertificateQueryEndpoint"
+          },
+          {
+            "name": "CheckCombinedQueryEndpoint"
+          },
+          {
+            "name": "CheckContactQueryEndpoint"
+          },
+          {
+            "name": "CheckEitherQueryEndpoint"
+          },
+          {
+            "name": "CheckFormatsCommandEndpoint"
+          },
+          {
+            "name": "CheckGuestQueryEndpoint"
+          },
+          {
+            "name": "CheckHeaderQueryEndpoint"
+          },
+          {
+            "name": "CheckInheritedQueryEndpoint"
+          },
+          {
+            "name": "CheckKeysQueryEndpoint"
+          },
+          {
+            "name": "CheckNestedQueryEndpoint"
+          },
+          {
+            "name": "CheckNoScopeQueryEndpoint"
+          },
+          {
+            "name": "CheckPacksCommandEndpoint"
+          },
+          {
+            "name": "CheckPartnerCertificateQueryEndpoint"
+          },
+          {
+            "name": "CheckPartnerQueryEndpoint"
+          },
+          {
+            "name": "CheckQueryKeyQueryEndpoint"
+          },
+          {
+            "name": "CheckReaderQueryEndpoint"
+          },
+          {
+            "name": "CheckRoleAlternativesQueryEndpoint"
+          },
+          {
+            "name": "CheckScopedPolicyQueryEndpoint"
+          },
+          {
+            "name": "CheckSessionKeyQueryEndpoint"
+          },
+          {
+            "name": "CheckSignedExportQueryEndpoint"
+          },
+          {
+            "name": "CheckTreeCommandEndpoint"
+          },
+          {
+            "name": "CheckWarehouseQueryEndpoint"
+          },
+          {
+            "name": "ClassifyValueCommandEndpoint"
+          },
+          {
+            "name": "CountEntriesCommandEndpoint"
+          },
+          {
+            "name": "CountEventsCommandEndpoint"
+          },
+          {
+            "name": "CreateOrderCommandEndpoint"
+          },
+          {
+            "name": "DeleteOrderCommandEndpoint"
+          },
+          {
+            "name": "DownloadQueryEndpoint"
+          },
+          {
+            "name": "EchoEntryCommandEndpoint"
+          },
+          {
+            "name": "EchoNoticeCommandEndpoint"
+          },
+          {
+            "name": "EchoTicketCommandEndpoint"
+          },
+          {
+            "name": "EchoVariantCommandEndpoint"
+          },
+          {
+            "name": "EntryChangedCommandEndpoint"
+          },
+          {
+            "name": "Examples",
+            "description": "Documented protocol examples"
+          },
+          {
+            "name": "Exchange",
+            "summary": "Store exchange",
+            "kind": "nav"
+          },
+          {
+            "name": "ExportInventoryQueryEndpoint"
+          },
+          {
+            "name": "GetDeliveryQueryEndpoint"
+          },
+          {
+            "name": "GetHealthQueryEndpoint"
+          },
+          {
+            "name": "GetOrderQueryEndpoint"
+          },
+          {
+            "name": "GetSummaryQueryEndpoint"
+          },
+          {
+            "name": "HashFileCommandEndpoint"
+          },
+          {
+            "name": "InspectBinQueryEndpoint"
+          },
+          {
+            "name": "InspectOrdersQueryEndpoint"
+          },
+          {
+            "name": "Internal",
+            "summary": "Warehouse staff",
+            "kind": "audience"
+          },
+          {
+            "name": "Live",
+            "summary": "Realtime",
+            "kind": "badge"
+          },
+          {
+            "name": "ManageInventoryQueryEndpoint"
+          },
+          {
+            "name": "MatchAlternativesCommandEndpoint"
+          },
+          {
+            "name": "MixedValuesQueryEndpoint"
+          },
+          {
+            "name": "OrderMethodsQueryEndpoint"
+          },
+          {
+            "name": "Orders",
+            "description": "Sales orders",
+            "externalDocs": {
+              "description": "Order lifecycle",
+              "url": "https://example.org/store/orders"
+            }
+          },
+          {
+            "name": "PurgeCatalogCommandEndpoint"
+          },
+          {
+            "name": "ReadCatalogLinesQueryEndpoint"
+          },
+          {
+            "name": "ReadCompactQueryEndpoint"
+          },
+          {
+            "name": "ReadCookiesQueryEndpoint"
+          },
+          {
+            "name": "ReadDeepObjectqueryExplodedObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadDirectoryQueryEndpoint"
+          },
+          {
+            "name": "ReadEncodedQueryEndpoint"
+          },
+          {
+            "name": "ReadFormqueryCompactArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadFormqueryCompactObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadFormqueryCompactStringQueryEndpoint"
+          },
+          {
+            "name": "ReadFormqueryExplodedArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadFormqueryExplodedObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadFormqueryExplodedStringQueryEndpoint"
+          },
+          {
+            "name": "ReadHeadersQueryEndpoint"
+          },
+          {
+            "name": "ReadInventoryQueryEndpoint"
+          },
+          {
+            "name": "ReadJsonSelectionQueryEndpoint"
+          },
+          {
+            "name": "ReadLabelCommandEndpoint"
+          },
+          {
+            "name": "ReadLabelpathCompactArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadLabelpathCompactObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadLabelpathCompactStringQueryEndpoint"
+          },
+          {
+            "name": "ReadLabelpathExplodedArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadLabelpathExplodedObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadLabelpathExplodedStringQueryEndpoint"
+          },
+          {
+            "name": "ReadMatrixpathCompactArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadMatrixpathCompactObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadMatrixpathCompactStringQueryEndpoint"
+          },
+          {
+            "name": "ReadMatrixpathExplodedArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadMatrixpathExplodedObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadMatrixpathExplodedStringQueryEndpoint"
+          },
+          {
+            "name": "ReadOptionalQueryEndpoint"
+          },
+          {
+            "name": "ReadParcelCommandEndpoint"
+          },
+          {
+            "name": "ReadPartsCommandEndpoint"
+          },
+          {
+            "name": "ReadPipeDelimitedqueryCompactArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadPipeDelimitedqueryCompactObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadPreferenceQueryEndpoint"
+          },
+          {
+            "name": "ReadPublicQueryEndpoint"
+          },
+          {
+            "name": "ReadRemarkQueryEndpoint"
+          },
+          {
+            "name": "ReadSearchPathQueryEndpoint"
+          },
+          {
+            "name": "ReadSelectionQueryEndpoint"
+          },
+          {
+            "name": "ReadSimpleheaderCompactArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadSimpleheaderCompactObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadSimpleheaderCompactStringQueryEndpoint"
+          },
+          {
+            "name": "ReadSimpleheaderExplodedArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadSimpleheaderExplodedObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadSimpleheaderExplodedStringQueryEndpoint"
+          },
+          {
+            "name": "ReadSimplepathCompactArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadSimplepathCompactObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadSimplepathCompactStringQueryEndpoint"
+          },
+          {
+            "name": "ReadSimplepathExplodedArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadSimplepathExplodedObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadSimplepathExplodedStringQueryEndpoint"
+          },
+          {
+            "name": "ReadSpaceDelimitedqueryCompactArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadSpaceDelimitedqueryCompactObjectQueryEndpoint"
+          },
+          {
+            "name": "ReceiveEventsCommandEndpoint"
+          },
+          {
+            "name": "ReceiveNumbersCommandEndpoint"
+          },
+          {
+            "name": "RegisterBatchCommandEndpoint"
+          },
+          {
+            "name": "RelayEntriesCommandEndpoint"
+          },
+          {
+            "name": "ReplaceAttributesCommandEndpoint"
+          },
+          {
+            "name": "ReplaceRemarkCommandEndpoint"
+          },
+          {
+            "name": "SaveMetricsCommandEndpoint"
+          },
+          {
+            "name": "SearchNestedQueryEndpoint"
+          },
+          {
+            "name": "SearchOrdersQueryEndpoint"
+          },
+          {
+            "name": "SelectAccountQueryEndpoint"
+          },
+          {
+            "name": "SelectRepresentationQueryEndpoint"
+          },
+          {
+            "name": "StoreAttachmentsCommandEndpoint"
+          },
+          {
+            "name": "StreamEntriesCommandEndpoint"
+          },
+          {
+            "name": "SubmitCommandEndpoint"
+          },
+          {
+            "name": "SubmitFiltersCommandEndpoint"
+          },
+          {
+            "name": "SubmitPaymentCommandEndpoint"
+          },
+          {
+            "name": "TraceCatalogQueryEndpoint"
+          },
+          {
+            "name": "UpdateOrderCommandEndpoint"
+          },
+          {
+            "name": "UploadManifestCommandEndpoint"
+          },
+          {
+            "name": "ValidateManifestCommandEndpoint"
+          },
+          {
+            "name": "ValidateTreeCommandEndpoint"
+          },
+          {
+            "name": "WriteRemarkCommandEndpoint"
+          }
+        ]
+      },
+      "security": {
+        "source": [
+          {
+            "StoreRole": []
+          }
+        ],
+        "exported": null
+      },
+      "webhooks": {
+        "source": {
+          "inventoryAdjusted": {
+            "$ref": "#/components/pathItems/InventoryEvent"
+          }
+        },
+        "exported": {
+          "inventoryAdjusted": {
+            "$ref": "#/components/pathItems/Store.InventoryEvent"
+          },
+          "entryChanged": {
+            "post": {
+              "operationId": "EntryChanged",
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "$ref": "#/components/schemas/Catalog.Entry"
+                    }
+                  }
+                },
+                "required": true
+              },
+              "responses": {
+                "204": {
+                  "description": "Recorded"
+                }
+              },
+              "security": []
+            }
+          }
+        }
+      },
+      "components.securitySchemes": {
+        "source": {
+          "StoreRole": {
+            "type": "apiKey",
+            "description": "Development role",
+            "in": "header",
+            "name": "X-Store-Role"
+          },
+          "AlternateStoreRole": {
+            "$ref": "#/components/securitySchemes/StoreRole"
+          },
+          "PartnerKey": {
+            "type": "apiKey",
+            "in": "query",
+            "name": "partnerKey"
+          },
+          "Session": {
+            "type": "apiKey",
+            "in": "cookie",
+            "name": "session"
+          },
+          "Basic": {
+            "type": "http",
+            "scheme": "basic"
+          },
+          "Bearer": {
+            "type": "http",
+            "scheme": "bearer",
+            "bearerFormat": "JWT"
+          },
+          "Certificate": {
+            "type": "mutualTLS"
+          },
+          "Directory": {
+            "type": "openIdConnect",
+            "openIdConnectUrl": "https://identity.example.org/.well-known/openid-configuration"
+          },
+          "Partner": {
+            "type": "oauth2",
+            "flows": {
+              "implicit": {
+                "authorizationUrl": "https://identity.example.org/authorize",
+                "refreshUrl": "https://identity.example.org/refresh",
+                "scopes": {
+                  "orders": "Read orders"
+                }
+              },
+              "password": {
+                "tokenUrl": "https://identity.example.org/token",
+                "refreshUrl": "https://identity.example.org/refresh",
+                "scopes": {
+                  "orders": "Read orders"
+                }
+              },
+              "clientCredentials": {
+                "tokenUrl": "https://identity.example.org/token",
+                "refreshUrl": "https://identity.example.org/refresh",
+                "scopes": {
+                  "orders": "Read orders"
+                }
+              },
+              "authorizationCode": {
+                "authorizationUrl": "https://identity.example.org/authorize",
+                "tokenUrl": "https://identity.example.org/token",
+                "refreshUrl": "https://identity.example.org/refresh",
+                "scopes": {
+                  "orders": "Read orders",
+                  "manage": "Manage orders"
+                }
+              }
+            }
+          }
+        },
+        "exported": {
+          "StoreRole": {
+            "type": "apiKey",
+            "description": "Development role",
+            "name": "X-Store-Role",
+            "in": "header"
+          },
+          "Certificate": {
+            "type": "mutualTLS"
+          },
+          "Partner": {
+            "type": "oauth2",
+            "flows": {
+              "implicit": {
+                "authorizationUrl": "https://identity.example.org/authorize",
+                "refreshUrl": "https://identity.example.org/refresh",
+                "scopes": {
+                  "orders": "Read orders"
+                }
+              },
+              "password": {
+                "tokenUrl": "https://identity.example.org/token",
+                "refreshUrl": "https://identity.example.org/refresh",
+                "scopes": {
+                  "orders": "Read orders"
+                }
+              },
+              "clientCredentials": {
+                "tokenUrl": "https://identity.example.org/token",
+                "refreshUrl": "https://identity.example.org/refresh",
+                "scopes": {
+                  "orders": "Read orders"
+                }
+              },
+              "authorizationCode": {
+                "authorizationUrl": "https://identity.example.org/authorize",
+                "tokenUrl": "https://identity.example.org/token",
+                "refreshUrl": "https://identity.example.org/refresh",
+                "scopes": {
+                  "orders": "Read orders",
+                  "manage": "Manage orders"
+                }
+              }
+            }
+          },
+          "Shop": {
+            "type": "oauth2",
+            "flows": {
+              "clientCredentials": {
+                "tokenUrl": "https://example.org/token",
+                "scopes": {
+                  "inventory": "Read inventory"
+                }
+              },
+              "deviceAuthorization": {
+                "tokenUrl": "https://example.org/token",
+                "refreshUrl": "https://example.org/refresh",
+                "deviceAuthorizationUrl": "https://example.org/device",
+                "scopes": {
+                  "inventory": "Read inventory",
+                  "export": "Export inventory"
+                }
+              }
+            }
+          },
+          "Role": {
+            "type": "apiKey",
+            "name": "X-Store-Role",
+            "in": "header"
+          },
+          "ClientKey": {
+            "type": "apiKey",
+            "name": "key",
+            "in": "query"
+          },
+          "Session": {
+            "type": "apiKey",
+            "name": "store-session",
+            "in": "cookie"
+          },
+          "Directory": {
+            "type": "openIdConnect",
+            "openIdConnectUrl": "https://identity.example.org/.well-known/openid-configuration"
+          },
+          "ShopAlias": {
+            "$ref": "#/components/securitySchemes/Shop"
+          },
+          "Bearer": {
+            "type": "http",
+            "scheme": "bearer",
+            "bearerFormat": "JWT"
+          },
+          "Legacy": {
+            "type": "http",
+            "scheme": "basic",
+            "deprecated": true
+          }
+        }
+      },
+      "components.mediaTypes": {
+        "source": {},
+        "exported": {
+          "Exchange.FilterJson": {
+            "schema": {
+              "$ref": "#/components/schemas/Exchange.Filter"
+            },
+            "examples": {
+              "find": {
+                "dataValue": {
+                  "term": "pen"
+                },
+                "serializedValue": "{\"term\":\"pen\"}"
+              }
+            }
+          }
+        }
+      },
+      "components.examples": {
+        "source": {
+          "OrderExample": {
+            "summary": "Small order",
+            "description": "A minimal valid write",
+            "value": {
+              "reference": "EX-001",
+              "quantity": 2
+            }
+          },
+          "RemoteOrder": {
+            "summary": "External order fixture",
+            "externalValue": "https://example.org/fixtures/order.json"
+          }
+        },
+        "exported": {
+          "Store.OrderExample": {
+            "summary": "Small order",
+            "description": "A minimal valid write",
+            "value": {
+              "reference": "EX-001",
+              "quantity": 2
+            }
+          },
+          "Store.RemoteOrder": {
+            "summary": "External order fixture",
+            "externalValue": "https://example.org/fixtures/order.json"
+          },
+          "Exchange.Multiple": {
+            "summary": "Repeated tags",
+            "dataValue": {
+              "term": "red pen",
+              "tags": [
+                "a",
+                "b"
+              ]
+            },
+            "serializedValue": "term=red+pen&tags=a&tags=b"
+          }
+        }
+      }
+    },
+    "warehouse.openapi.json": {
+      "x-roles": {
+        "source": [
+          "writer"
+        ],
+        "exported": null
+      },
+      "components.securitySchemes": {
+        "source": {
+          "Shop": {
+            "type": "oauth2",
+            "x-openapi-mediator": {
+              "generate": false
+            },
+            "flows": {
+              "clientCredentials": {
+                "tokenUrl": "https://example.org/token",
+                "scopes": {
+                  "inventory": "Read inventory"
+                }
+              }
+            }
+          }
+        },
+        "exported": {
+          "StoreRole": {
+            "type": "apiKey",
+            "description": "Development role",
+            "name": "X-Store-Role",
+            "in": "header"
+          },
+          "Certificate": {
+            "type": "mutualTLS"
+          },
+          "Partner": {
+            "type": "oauth2",
+            "flows": {
+              "implicit": {
+                "authorizationUrl": "https://identity.example.org/authorize",
+                "refreshUrl": "https://identity.example.org/refresh",
+                "scopes": {
+                  "orders": "Read orders"
+                }
+              },
+              "password": {
+                "tokenUrl": "https://identity.example.org/token",
+                "refreshUrl": "https://identity.example.org/refresh",
+                "scopes": {
+                  "orders": "Read orders"
+                }
+              },
+              "clientCredentials": {
+                "tokenUrl": "https://identity.example.org/token",
+                "refreshUrl": "https://identity.example.org/refresh",
+                "scopes": {
+                  "orders": "Read orders"
+                }
+              },
+              "authorizationCode": {
+                "authorizationUrl": "https://identity.example.org/authorize",
+                "tokenUrl": "https://identity.example.org/token",
+                "refreshUrl": "https://identity.example.org/refresh",
+                "scopes": {
+                  "orders": "Read orders",
+                  "manage": "Manage orders"
+                }
+              }
+            }
+          },
+          "Shop": {
+            "type": "oauth2",
+            "flows": {
+              "clientCredentials": {
+                "tokenUrl": "https://example.org/token",
+                "scopes": {
+                  "inventory": "Read inventory"
+                }
+              },
+              "deviceAuthorization": {
+                "tokenUrl": "https://example.org/token",
+                "refreshUrl": "https://example.org/refresh",
+                "deviceAuthorizationUrl": "https://example.org/device",
+                "scopes": {
+                  "inventory": "Read inventory",
+                  "export": "Export inventory"
+                }
+              }
+            }
+          },
+          "Role": {
+            "type": "apiKey",
+            "name": "X-Store-Role",
+            "in": "header"
+          },
+          "ClientKey": {
+            "type": "apiKey",
+            "name": "key",
+            "in": "query"
+          },
+          "Session": {
+            "type": "apiKey",
+            "name": "store-session",
+            "in": "cookie"
+          },
+          "Directory": {
+            "type": "openIdConnect",
+            "openIdConnectUrl": "https://identity.example.org/.well-known/openid-configuration"
+          },
+          "ShopAlias": {
+            "$ref": "#/components/securitySchemes/Shop"
+          },
+          "Bearer": {
+            "type": "http",
+            "scheme": "bearer",
+            "bearerFormat": "JWT"
+          },
+          "Legacy": {
+            "type": "http",
+            "scheme": "basic",
+            "deprecated": true
+          }
+        }
+      },
+      "components.mediaTypes": {
+        "source": {},
+        "exported": {
+          "Exchange.FilterJson": {
+            "schema": {
+              "$ref": "#/components/schemas/Exchange.Filter"
+            },
+            "examples": {
+              "find": {
+                "dataValue": {
+                  "term": "pen"
+                },
+                "serializedValue": "{\"term\":\"pen\"}"
+              }
+            }
+          }
+        }
+      },
+      "components.examples": {
+        "source": {},
+        "exported": {
+          "Store.OrderExample": {
+            "summary": "Small order",
+            "description": "A minimal valid write",
+            "value": {
+              "reference": "EX-001",
+              "quantity": 2
+            }
+          },
+          "Store.RemoteOrder": {
+            "summary": "External order fixture",
+            "externalValue": "https://example.org/fixtures/order.json"
+          },
+          "Exchange.Multiple": {
+            "summary": "Repeated tags",
+            "dataValue": {
+              "term": "red pen",
+              "tags": [
+                "a",
+                "b"
+              ]
+            },
+            "serializedValue": "term=red+pen&tags=a&tags=b"
+          }
+        }
+      }
+    },
+    "store32.openapi.yaml": {
+      "$self": {
+        "source": "https://example.org/contracts/store32.openapi.yaml",
+        "exported": null
+      },
+      "jsonSchemaDialect": {
+        "source": "https://spec.openapis.org/oas/3.2/dialect/base",
+        "exported": null
+      },
+      "servers": {
+        "source": [
+          {
+            "name": "Local",
+            "url": "/api/exchange"
+          }
+        ],
+        "exported": [
+          {
+            "url": "http://localhost"
+          }
+        ]
+      },
+      "tags": {
+        "source": [
+          {
+            "name": "Exchange",
+            "summary": "Store exchange",
+            "kind": "nav"
+          },
+          {
+            "name": "Catalog",
+            "summary": "Product catalog",
+            "kind": "nav",
+            "parent": "Exchange"
+          },
+          {
+            "name": "Live",
+            "summary": "Realtime",
+            "kind": "badge"
+          },
+          {
+            "name": "Internal",
+            "summary": "Warehouse staff",
+            "kind": "audience"
+          }
+        ],
+        "exported": [
+          {
+            "name": "Catalog",
+            "summary": "Product catalog",
+            "parent": "Exchange",
+            "kind": "nav"
+          },
+          {
+            "name": "ChangeOrderStatusCommandEndpoint"
+          },
+          {
+            "name": "CheckAliasQueryEndpoint"
+          },
+          {
+            "name": "CheckAnonymousQueryEndpoint"
+          },
+          {
+            "name": "CheckAnyUserQueryEndpoint"
+          },
+          {
+            "name": "CheckBasicQueryEndpoint"
+          },
+          {
+            "name": "CheckBearerQueryEndpoint"
+          },
+          {
+            "name": "CheckCertificateQueryEndpoint"
+          },
+          {
+            "name": "CheckCombinedQueryEndpoint"
+          },
+          {
+            "name": "CheckContactQueryEndpoint"
+          },
+          {
+            "name": "CheckEitherQueryEndpoint"
+          },
+          {
+            "name": "CheckFormatsCommandEndpoint"
+          },
+          {
+            "name": "CheckGuestQueryEndpoint"
+          },
+          {
+            "name": "CheckHeaderQueryEndpoint"
+          },
+          {
+            "name": "CheckInheritedQueryEndpoint"
+          },
+          {
+            "name": "CheckKeysQueryEndpoint"
+          },
+          {
+            "name": "CheckNestedQueryEndpoint"
+          },
+          {
+            "name": "CheckNoScopeQueryEndpoint"
+          },
+          {
+            "name": "CheckPacksCommandEndpoint"
+          },
+          {
+            "name": "CheckPartnerCertificateQueryEndpoint"
+          },
+          {
+            "name": "CheckPartnerQueryEndpoint"
+          },
+          {
+            "name": "CheckQueryKeyQueryEndpoint"
+          },
+          {
+            "name": "CheckReaderQueryEndpoint"
+          },
+          {
+            "name": "CheckRoleAlternativesQueryEndpoint"
+          },
+          {
+            "name": "CheckScopedPolicyQueryEndpoint"
+          },
+          {
+            "name": "CheckSessionKeyQueryEndpoint"
+          },
+          {
+            "name": "CheckSignedExportQueryEndpoint"
+          },
+          {
+            "name": "CheckTreeCommandEndpoint"
+          },
+          {
+            "name": "CheckWarehouseQueryEndpoint"
+          },
+          {
+            "name": "ClassifyValueCommandEndpoint"
+          },
+          {
+            "name": "CountEntriesCommandEndpoint"
+          },
+          {
+            "name": "CountEventsCommandEndpoint"
+          },
+          {
+            "name": "CreateOrderCommandEndpoint"
+          },
+          {
+            "name": "DeleteOrderCommandEndpoint"
+          },
+          {
+            "name": "DownloadQueryEndpoint"
+          },
+          {
+            "name": "EchoEntryCommandEndpoint"
+          },
+          {
+            "name": "EchoNoticeCommandEndpoint"
+          },
+          {
+            "name": "EchoTicketCommandEndpoint"
+          },
+          {
+            "name": "EchoVariantCommandEndpoint"
+          },
+          {
+            "name": "EntryChangedCommandEndpoint"
+          },
+          {
+            "name": "Examples",
+            "description": "Documented protocol examples"
+          },
+          {
+            "name": "Exchange",
+            "summary": "Store exchange",
+            "kind": "nav"
+          },
+          {
+            "name": "ExportInventoryQueryEndpoint"
+          },
+          {
+            "name": "GetDeliveryQueryEndpoint"
+          },
+          {
+            "name": "GetHealthQueryEndpoint"
+          },
+          {
+            "name": "GetOrderQueryEndpoint"
+          },
+          {
+            "name": "GetSummaryQueryEndpoint"
+          },
+          {
+            "name": "HashFileCommandEndpoint"
+          },
+          {
+            "name": "InspectBinQueryEndpoint"
+          },
+          {
+            "name": "InspectOrdersQueryEndpoint"
+          },
+          {
+            "name": "Internal",
+            "summary": "Warehouse staff",
+            "kind": "audience"
+          },
+          {
+            "name": "Live",
+            "summary": "Realtime",
+            "kind": "badge"
+          },
+          {
+            "name": "ManageInventoryQueryEndpoint"
+          },
+          {
+            "name": "MatchAlternativesCommandEndpoint"
+          },
+          {
+            "name": "MixedValuesQueryEndpoint"
+          },
+          {
+            "name": "OrderMethodsQueryEndpoint"
+          },
+          {
+            "name": "Orders",
+            "description": "Sales orders",
+            "externalDocs": {
+              "description": "Order lifecycle",
+              "url": "https://example.org/store/orders"
+            }
+          },
+          {
+            "name": "PurgeCatalogCommandEndpoint"
+          },
+          {
+            "name": "ReadCatalogLinesQueryEndpoint"
+          },
+          {
+            "name": "ReadCompactQueryEndpoint"
+          },
+          {
+            "name": "ReadCookiesQueryEndpoint"
+          },
+          {
+            "name": "ReadDeepObjectqueryExplodedObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadDirectoryQueryEndpoint"
+          },
+          {
+            "name": "ReadEncodedQueryEndpoint"
+          },
+          {
+            "name": "ReadFormqueryCompactArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadFormqueryCompactObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadFormqueryCompactStringQueryEndpoint"
+          },
+          {
+            "name": "ReadFormqueryExplodedArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadFormqueryExplodedObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadFormqueryExplodedStringQueryEndpoint"
+          },
+          {
+            "name": "ReadHeadersQueryEndpoint"
+          },
+          {
+            "name": "ReadInventoryQueryEndpoint"
+          },
+          {
+            "name": "ReadJsonSelectionQueryEndpoint"
+          },
+          {
+            "name": "ReadLabelCommandEndpoint"
+          },
+          {
+            "name": "ReadLabelpathCompactArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadLabelpathCompactObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadLabelpathCompactStringQueryEndpoint"
+          },
+          {
+            "name": "ReadLabelpathExplodedArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadLabelpathExplodedObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadLabelpathExplodedStringQueryEndpoint"
+          },
+          {
+            "name": "ReadMatrixpathCompactArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadMatrixpathCompactObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadMatrixpathCompactStringQueryEndpoint"
+          },
+          {
+            "name": "ReadMatrixpathExplodedArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadMatrixpathExplodedObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadMatrixpathExplodedStringQueryEndpoint"
+          },
+          {
+            "name": "ReadOptionalQueryEndpoint"
+          },
+          {
+            "name": "ReadParcelCommandEndpoint"
+          },
+          {
+            "name": "ReadPartsCommandEndpoint"
+          },
+          {
+            "name": "ReadPipeDelimitedqueryCompactArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadPipeDelimitedqueryCompactObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadPreferenceQueryEndpoint"
+          },
+          {
+            "name": "ReadPublicQueryEndpoint"
+          },
+          {
+            "name": "ReadRemarkQueryEndpoint"
+          },
+          {
+            "name": "ReadSearchPathQueryEndpoint"
+          },
+          {
+            "name": "ReadSelectionQueryEndpoint"
+          },
+          {
+            "name": "ReadSimpleheaderCompactArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadSimpleheaderCompactObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadSimpleheaderCompactStringQueryEndpoint"
+          },
+          {
+            "name": "ReadSimpleheaderExplodedArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadSimpleheaderExplodedObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadSimpleheaderExplodedStringQueryEndpoint"
+          },
+          {
+            "name": "ReadSimplepathCompactArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadSimplepathCompactObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadSimplepathCompactStringQueryEndpoint"
+          },
+          {
+            "name": "ReadSimplepathExplodedArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadSimplepathExplodedObjectQueryEndpoint"
+          },
+          {
+            "name": "ReadSimplepathExplodedStringQueryEndpoint"
+          },
+          {
+            "name": "ReadSpaceDelimitedqueryCompactArrayQueryEndpoint"
+          },
+          {
+            "name": "ReadSpaceDelimitedqueryCompactObjectQueryEndpoint"
+          },
+          {
+            "name": "ReceiveEventsCommandEndpoint"
+          },
+          {
+            "name": "ReceiveNumbersCommandEndpoint"
+          },
+          {
+            "name": "RegisterBatchCommandEndpoint"
+          },
+          {
+            "name": "RelayEntriesCommandEndpoint"
+          },
+          {
+            "name": "ReplaceAttributesCommandEndpoint"
+          },
+          {
+            "name": "ReplaceRemarkCommandEndpoint"
+          },
+          {
+            "name": "SaveMetricsCommandEndpoint"
+          },
+          {
+            "name": "SearchNestedQueryEndpoint"
+          },
+          {
+            "name": "SearchOrdersQueryEndpoint"
+          },
+          {
+            "name": "SelectAccountQueryEndpoint"
+          },
+          {
+            "name": "SelectRepresentationQueryEndpoint"
+          },
+          {
+            "name": "StoreAttachmentsCommandEndpoint"
+          },
+          {
+            "name": "StreamEntriesCommandEndpoint"
+          },
+          {
+            "name": "SubmitCommandEndpoint"
+          },
+          {
+            "name": "SubmitFiltersCommandEndpoint"
+          },
+          {
+            "name": "SubmitPaymentCommandEndpoint"
+          },
+          {
+            "name": "TraceCatalogQueryEndpoint"
+          },
+          {
+            "name": "UpdateOrderCommandEndpoint"
+          },
+          {
+            "name": "UploadManifestCommandEndpoint"
+          },
+          {
+            "name": "ValidateManifestCommandEndpoint"
+          },
+          {
+            "name": "ValidateTreeCommandEndpoint"
+          },
+          {
+            "name": "WriteRemarkCommandEndpoint"
+          }
+        ]
+      },
+      "security": {
+        "source": [
+          {
+            "Role": []
+          }
+        ],
+        "exported": null
+      },
+      "components.securitySchemes": {
+        "source": {
+          "Role": {
+            "type": "apiKey",
+            "name": "X-Store-Role",
+            "in": "header"
+          },
+          "ClientKey": {
+            "type": "apiKey",
+            "name": "key",
+            "in": "query"
+          },
+          "Session": {
+            "type": "apiKey",
+            "name": "store-session",
+            "in": "cookie"
+          },
+          "Directory": {
+            "type": "openIdConnect",
+            "openIdConnectUrl": "https://identity.example.org/.well-known/openid-configuration"
+          },
+          "ShopAlias": {
+            "$ref": "#/components/securitySchemes/Shop"
+          },
+          "Bearer": {
+            "type": "http",
+            "scheme": "bearer",
+            "bearerFormat": "JWT"
+          },
+          "Certificate": {
+            "type": "mutualTLS"
+          },
+          "Legacy": {
+            "type": "http",
+            "scheme": "basic",
+            "deprecated": true
+          },
+          "Shop": {
+            "type": "oauth2",
+            "oauth2MetadataUrl": "https://example.org/.well-known/oauth-authorization-server",
+            "flows": {
+              "deviceAuthorization": {
+                "deviceAuthorizationUrl": "https://example.org/device",
+                "tokenUrl": "https://example.org/token",
+                "refreshUrl": "https://example.org/refresh",
+                "scopes": {
+                  "inventory": "Read inventory",
+                  "export": "Export inventory"
+                }
+              }
+            }
+          }
+        },
+        "exported": {
+          "StoreRole": {
+            "type": "apiKey",
+            "description": "Development role",
+            "name": "X-Store-Role",
+            "in": "header"
+          },
+          "Certificate": {
+            "type": "mutualTLS"
+          },
+          "Partner": {
+            "type": "oauth2",
+            "flows": {
+              "implicit": {
+                "authorizationUrl": "https://identity.example.org/authorize",
+                "refreshUrl": "https://identity.example.org/refresh",
+                "scopes": {
+                  "orders": "Read orders"
+                }
+              },
+              "password": {
+                "tokenUrl": "https://identity.example.org/token",
+                "refreshUrl": "https://identity.example.org/refresh",
+                "scopes": {
+                  "orders": "Read orders"
+                }
+              },
+              "clientCredentials": {
+                "tokenUrl": "https://identity.example.org/token",
+                "refreshUrl": "https://identity.example.org/refresh",
+                "scopes": {
+                  "orders": "Read orders"
+                }
+              },
+              "authorizationCode": {
+                "authorizationUrl": "https://identity.example.org/authorize",
+                "tokenUrl": "https://identity.example.org/token",
+                "refreshUrl": "https://identity.example.org/refresh",
+                "scopes": {
+                  "orders": "Read orders",
+                  "manage": "Manage orders"
+                }
+              }
+            }
+          },
+          "Shop": {
+            "type": "oauth2",
+            "flows": {
+              "clientCredentials": {
+                "tokenUrl": "https://example.org/token",
+                "scopes": {
+                  "inventory": "Read inventory"
+                }
+              },
+              "deviceAuthorization": {
+                "tokenUrl": "https://example.org/token",
+                "refreshUrl": "https://example.org/refresh",
+                "deviceAuthorizationUrl": "https://example.org/device",
+                "scopes": {
+                  "inventory": "Read inventory",
+                  "export": "Export inventory"
+                }
+              }
+            }
+          },
+          "Role": {
+            "type": "apiKey",
+            "name": "X-Store-Role",
+            "in": "header"
+          },
+          "ClientKey": {
+            "type": "apiKey",
+            "name": "key",
+            "in": "query"
+          },
+          "Session": {
+            "type": "apiKey",
+            "name": "store-session",
+            "in": "cookie"
+          },
+          "Directory": {
+            "type": "openIdConnect",
+            "openIdConnectUrl": "https://identity.example.org/.well-known/openid-configuration"
+          },
+          "ShopAlias": {
+            "$ref": "#/components/securitySchemes/Shop"
+          },
+          "Bearer": {
+            "type": "http",
+            "scheme": "bearer",
+            "bearerFormat": "JWT"
+          },
+          "Legacy": {
+            "type": "http",
+            "scheme": "basic",
+            "deprecated": true
+          }
+        }
+      },
+      "components.mediaTypes": {
+        "source": {
+          "FilterJson": {
+            "schema": {
+              "$ref": "#/components/schemas/Filter"
+            },
+            "examples": {
+              "find": {
+                "dataValue": {
+                  "term": "pen"
+                },
+                "serializedValue": "{\"term\":\"pen\"}"
+              }
+            }
+          }
+        },
+        "exported": {
+          "Exchange.FilterJson": {
+            "schema": {
+              "$ref": "#/components/schemas/Exchange.Filter"
+            },
+            "examples": {
+              "find": {
+                "dataValue": {
+                  "term": "pen"
+                },
+                "serializedValue": "{\"term\":\"pen\"}"
+              }
+            }
+          }
+        }
+      },
+      "components.examples": {
+        "source": {
+          "Multiple": {
+            "summary": "Repeated tags",
+            "dataValue": {
+              "term": "red pen",
+              "tags": [
+                "a",
+                "b"
+              ]
+            },
+            "serializedValue": "term=red+pen&tags=a&tags=b"
+          }
+        },
+        "exported": {
+          "Store.OrderExample": {
+            "summary": "Small order",
+            "description": "A minimal valid write",
+            "value": {
+              "reference": "EX-001",
+              "quantity": 2
+            }
+          },
+          "Store.RemoteOrder": {
+            "summary": "External order fixture",
+            "externalValue": "https://example.org/fixtures/order.json"
+          },
+          "Exchange.Multiple": {
+            "summary": "Repeated tags",
+            "dataValue": {
+              "term": "red pen",
+              "tags": [
+                "a",
+                "b"
+              ]
+            },
+            "serializedValue": "term=red+pen&tags=a&tags=b"
+          }
+        }
+      }
+    },
+    "catalog.openapi.yaml": {
+      "servers": {
+        "source": [
+          {
+            "url": "/api/catalog"
+          }
+        ],
+        "exported": [
+          {
+            "url": "http://localhost"
+          }
+        ]
+      },
+      "security": {
+        "source": [],
+        "exported": null
+      },
+      "webhooks": {
+        "source": {
+          "entryChanged": {
+            "post": {
+              "operationId": "EntryChanged",
+              "x-openapi-mediator": {
+                "route": "/events/entry"
+              },
+              "security": [],
+              "requestBody": {
+                "required": true,
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "$ref": "./catalog/models/Entry.json"
+                    }
+                  }
+                }
+              },
+              "responses": {
+                "204": {
+                  "description": "Recorded"
+                }
+              }
+            }
+          }
+        },
+        "exported": {
+          "inventoryAdjusted": {
+            "$ref": "#/components/pathItems/Store.InventoryEvent"
+          },
+          "entryChanged": {
+            "post": {
+              "operationId": "EntryChanged",
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "$ref": "#/components/schemas/Catalog.Entry"
+                    }
+                  }
+                },
+                "required": true
+              },
+              "responses": {
+                "204": {
+                  "description": "Recorded"
+                }
+              },
+              "security": []
+            }
+          }
+        }
+      },
+      "components.securitySchemes": {
+        "source": {},
+        "exported": {
+          "StoreRole": {
+            "type": "apiKey",
+            "description": "Development role",
+            "name": "X-Store-Role",
+            "in": "header"
+          },
+          "Certificate": {
+            "type": "mutualTLS"
+          },
+          "Partner": {
+            "type": "oauth2",
+            "flows": {
+              "implicit": {
+                "authorizationUrl": "https://identity.example.org/authorize",
+                "refreshUrl": "https://identity.example.org/refresh",
+                "scopes": {
+                  "orders": "Read orders"
+                }
+              },
+              "password": {
+                "tokenUrl": "https://identity.example.org/token",
+                "refreshUrl": "https://identity.example.org/refresh",
+                "scopes": {
+                  "orders": "Read orders"
+                }
+              },
+              "clientCredentials": {
+                "tokenUrl": "https://identity.example.org/token",
+                "refreshUrl": "https://identity.example.org/refresh",
+                "scopes": {
+                  "orders": "Read orders"
+                }
+              },
+              "authorizationCode": {
+                "authorizationUrl": "https://identity.example.org/authorize",
+                "tokenUrl": "https://identity.example.org/token",
+                "refreshUrl": "https://identity.example.org/refresh",
+                "scopes": {
+                  "orders": "Read orders",
+                  "manage": "Manage orders"
+                }
+              }
+            }
+          },
+          "Shop": {
+            "type": "oauth2",
+            "flows": {
+              "clientCredentials": {
+                "tokenUrl": "https://example.org/token",
+                "scopes": {
+                  "inventory": "Read inventory"
+                }
+              },
+              "deviceAuthorization": {
+                "tokenUrl": "https://example.org/token",
+                "refreshUrl": "https://example.org/refresh",
+                "deviceAuthorizationUrl": "https://example.org/device",
+                "scopes": {
+                  "inventory": "Read inventory",
+                  "export": "Export inventory"
+                }
+              }
+            }
+          },
+          "Role": {
+            "type": "apiKey",
+            "name": "X-Store-Role",
+            "in": "header"
+          },
+          "ClientKey": {
+            "type": "apiKey",
+            "name": "key",
+            "in": "query"
+          },
+          "Session": {
+            "type": "apiKey",
+            "name": "store-session",
+            "in": "cookie"
+          },
+          "Directory": {
+            "type": "openIdConnect",
+            "openIdConnectUrl": "https://identity.example.org/.well-known/openid-configuration"
+          },
+          "ShopAlias": {
+            "$ref": "#/components/securitySchemes/Shop"
+          },
+          "Bearer": {
+            "type": "http",
+            "scheme": "bearer",
+            "bearerFormat": "JWT"
+          },
+          "Legacy": {
+            "type": "http",
+            "scheme": "basic",
+            "deprecated": true
+          }
+        }
+      },
+      "components.mediaTypes": {
+        "source": {},
+        "exported": {
+          "Exchange.FilterJson": {
+            "schema": {
+              "$ref": "#/components/schemas/Exchange.Filter"
+            },
+            "examples": {
+              "find": {
+                "dataValue": {
+                  "term": "pen"
+                },
+                "serializedValue": "{\"term\":\"pen\"}"
+              }
+            }
+          }
+        }
+      },
+      "components.examples": {
+        "source": {},
+        "exported": {
+          "Store.OrderExample": {
+            "summary": "Small order",
+            "description": "A minimal valid write",
+            "value": {
+              "reference": "EX-001",
+              "quantity": 2
+            }
+          },
+          "Store.RemoteOrder": {
+            "summary": "External order fixture",
+            "externalValue": "https://example.org/fixtures/order.json"
+          },
+          "Exchange.Multiple": {
+            "summary": "Repeated tags",
+            "dataValue": {
+              "term": "red pen",
+              "tags": [
+                "a",
+                "b"
+              ]
+            },
+            "serializedValue": "term=red+pen&tags=a&tags=b"
+          }
+        }
+      }
+    }
+  },
+  "changes": []
+}

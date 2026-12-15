@@ -1,0 +1,18 @@
+openapi: 3.1.0
+info: { title: Hello World, version: '1' }
+paths:
+  /hello/{name}:
+    get:
+      operationId: SayHello
+      security: []
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string, maxLength: 40 }
+      responses:
+        '200':
+          description: A greeting
+          content:
+            application/json:
+              schema: { type: string }

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <OpenApiMediatorGenerate>Endpoints</OpenApiMediatorGenerate>
+  </PropertyGroup>
+  <ItemGroup>
+    <OpenApiMediatorDocument Include="../contracts/hello.yaml" Name="Hello" Namespace="Greetings" />
+    <ProjectReference Include="../HelloWorld.Application/HelloWorld.Application.csproj" />
+    <PackageReference Include="Mediator.SourceGenerator" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

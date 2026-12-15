@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Store.Contracts/Store.Contracts.csproj" />
+    <PackageReference Include="Mediator.Abstractions" />
+  </ItemGroup>
+</Project>

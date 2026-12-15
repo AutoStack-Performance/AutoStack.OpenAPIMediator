@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../samples/contracts/store.openapi.yaml" Link="store.openapi.yaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../samples/contracts/warehouse.openapi.json" Link="warehouse.openapi.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../samples/contracts/store32.openapi.yaml" Link="store32.openapi.yaml" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="Microsoft.OpenApi.YamlReader" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <ProjectReference Include="../../samples/Store.Api/Store.Api.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,34 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="AGENTS.md" />
+    <File Path="README.md" />
+    <File Path="docs/product-requirements.md" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="NuGet.Config" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/AutoStack.OpenAPIMediator.Core/AutoStack.OpenAPIMediator.Core.csproj" />
+    <Project Path="src/AutoStack.OpenAPIMediator.Generator/AutoStack.OpenAPIMediator.Generator.csproj" />
+    <Project Path="src/AutoStack.OpenAPIMediator.Analyzers/AutoStack.OpenAPIMediator.Analyzers.csproj" />
+    <Project Path="src/AutoStack.OpenAPIMediator.Package/AutoStack.OpenAPIMediator.Package.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/HelloWorld.Application/HelloWorld.Application.csproj" />
+    <Project Path="samples/HelloWorld.Api/HelloWorld.Api.csproj" />
+    <Project Path="samples/Store.Contracts/Store.Contracts.csproj" />
+    <Project Path="samples/Store.Application/Store.Application.csproj" />
+    <Project Path="samples/Store.Api/Store.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AutoStack.OpenAPIMediator.Core.Tests/AutoStack.OpenAPIMediator.Core.Tests.csproj" />
+    <Project Path="tests/AutoStack.OpenAPIMediator.Generator.Tests/AutoStack.OpenAPIMediator.Generator.Tests.csproj" />
+    <Project Path="tests/AutoStack.OpenAPIMediator.Analyzers.Tests/AutoStack.OpenAPIMediator.Analyzers.Tests.csproj" />
+    <Project Path="tests/AutoStack.OpenAPIMediator.IntegrationTests/AutoStack.OpenAPIMediator.IntegrationTests.csproj" />
+    <Project Path="tests/AutoStack.OpenAPIMediator.Package.Tests/AutoStack.OpenAPIMediator.Package.Tests.csproj" />
+  </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/AutoStack.OpenAPIMediator.Benchmarks/AutoStack.OpenAPIMediator.Benchmarks.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,22 @@
+post:
+  operationId: EchoEntry
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: '../models/Entry.json' }
+  callbacks:
+    notify:
+      '{$request.header.X-Callback}':
+        post:
+          operationId: SendEntry
+          x-openapi-mediator: {generate: true}
+          requestBody:
+            required: true
+            content:
+              application/json: {schema: {$ref: '../models/Entry.json'}}
+          responses:
+            '204': {description: Received}
+  responses:
+    '200':
+      $ref: '../responses.yaml#/entry'

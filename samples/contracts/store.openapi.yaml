@@ -1,0 +1,966 @@
+openapi: 3.1.2
+jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
+info:
+  title: Store
+  summary: Order processing and contract examples
+  description: |
+    The live **Store** endpoints use the development role header.
+    Routes marked with `generate: false` document integrations owned by other systems.
+  version: "1.0.0"
+  termsOfService: https://example.org/store/terms
+  contact:
+    name: Store team
+    url: https://example.org/store/contact
+    email: store@example.org
+  license:
+    name: Example contract
+    identifier: LicenseRef-Example
+externalDocs:
+  description: Store user guide
+  url: https://example.org/store
+servers:
+  - url: /api/v1
+    description: Local Store host
+  - url: 'https://{region}.example.org:{port}/api/v1'
+    description: Example regional deployment
+    variables:
+      region:
+        default: east
+        enum: [east, west]
+        description: Regional host
+      port:
+        default: '443'
+        description: TLS port
+tags:
+  - name: Orders
+    description: Sales orders
+    externalDocs:
+      description: Order lifecycle
+      url: https://example.org/store/orders
+  - name: Examples
+    description: Documented protocol examples
+security:
+  - StoreRole: []
+x-store-owner: Store team
+x-openapi-mediator:
+  routePrefix: /api/v1
+  authorization: { authenticated: true }
+webhooks:
+  inventoryAdjusted:
+    $ref: '#/components/pathItems/InventoryEvent'
+paths:
+  /access/partner:
+    get:
+      operationId: CheckPartner
+      security: [{ Partner: [orders, manage] }]
+      x-security-cases:
+        - { status: 401 }
+        - { token: partner, status: 204 }
+        - { token: partner-read, status: 403 }
+        - { token: inventory, status: 401 }
+      responses:
+        '204': { description: Authorized partner }
+        '401': { description: Authentication required }
+        '403': { description: Insufficient access }
+  /access/partner-certificate:
+    get:
+      operationId: CheckPartnerCertificate
+      security: [{ Partner: [orders, manage], Certificate: [] }]
+      x-security-cases:
+        - { status: 401 }
+        - { token: partner, status: 403 }
+        - { certificate: registered, status: 403 }
+        - { token: partner-read, certificate: registered, status: 403 }
+        - { token: partner, certificate: registered, status: 204 }
+      responses:
+        '204': { description: Authorized mutual TLS partner }
+        '401': { description: Authentication required }
+        '403': { description: Insufficient access }
+  /orders:
+    head:
+      operationId: InspectOrders
+      responses:
+        '200':
+          description: Number of available orders
+          headers:
+            X-Count: { required: true, schema: { type: integer, format: int32 } }
+    options:
+      operationId: OrderMethods
+      security: []
+      responses:
+        '204':
+          description: Available methods
+          headers:
+            Allow: { required: true, schema: { type: array, items: { type: string } } }
+    summary: Order collection
+    description: Create and find orders
+    servers: [{ url: /api/v1 }]
+    get:
+      operationId: ListOrders
+      externalDocs:
+        description: Filtering guide
+        url: https://example.org/store/filter
+      servers: [{ url: /api/v1 }]
+      security: [{ StoreRole: [] }]
+      summary: List orders
+      description: Filter orders and limit the result count.
+      tags: [Orders]
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, format: int32, minimum: 1, maximum: 50, default: 10 }
+        - name: tags
+          in: query
+          style: form
+          explode: true
+          schema: { type: array, maxItems: 8, items: { type: string, minLength: 1 } }
+        - name: cursor
+          description: Zero-based offset
+          deprecated: true
+          required: false
+          example: 2
+          in: query
+          schema: { type: integer, format: int32, minimum: 0 }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/OrderStatus' }
+      responses:
+        '200': { $ref: '#/components/responses/Orders' }
+    post:
+      operationId: CreateOrder
+      x-roles: [writer]
+      requestBody: { $ref: '#/components/requestBodies/OrderInput' }
+      responses:
+        '201':
+          description: Order created
+          links:
+            follow: { $ref: '#/components/links/OrderById' }
+          headers:
+            Location: { required: true, schema: { type: string, format: uri-reference } }
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400':
+          description: Bad order
+          content:
+            application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } }
+  /orders/{orderId}:
+    parameters:
+      - { $ref: '#/components/parameters/OrderId' }
+    get:
+      operationId: GetOrder
+      responses:
+        '200':
+          $ref: '#/components/responses/Order'
+          summary: An order
+          description: Latest order details
+        '404': { description: Unknown order }
+    put:
+      operationId: UpdateOrder
+      x-roles: [writer]
+      requestBody: { $ref: '#/components/requestBodies/OrderInput' }
+      responses:
+        '200':
+          $ref: '#/components/responses/Order'
+          summary: An order
+          description: Latest order details
+    delete:
+      operationId: DeleteOrder
+      x-roles: [writer]
+      responses:
+        '204': { description: Deleted }
+  /orders/{orderId}/status:
+    patch:
+      operationId: ChangeOrderStatus
+      x-roles: [writer]
+      parameters:
+        - { $ref: '#/components/parameters/OrderId' }
+        - { name: If-Match, in: header, required: true, style: simple, explode: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status: { $ref: '#/components/schemas/OrderStatus' }
+                note: { type: [string, 'null'], maxLength: 100 }
+      responses:
+        '200':
+          description: Updated order
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+            X-Note: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '412': { description: Stale order }
+  /orders/search:
+    post:
+      operationId: Orders_search
+      x-openapi-mediator: { name: SearchOrders, kind: query }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                selector:
+                  anyOf:
+                    - { type: string, const: current }
+                    - { type: string, format: uuid }
+                channel:
+                  anyOf:
+                    - { type: string, minLength: 2 }
+                    - { type: 'null' }
+                shipment: { $ref: '#/components/schemas/Shipment' }
+                term: { $ref: '#/components/schemas/SearchValue' }
+      responses:
+        '200': { $ref: '#/components/responses/Orders' }
+  /payments:
+    post:
+      operationId: SubmitPayment
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/Payment' } }
+      responses:
+        '200':
+          description: Echo the accepted payment selection
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Payment' } }
+  /submissions:
+    post:
+      operationId: Submit
+      parameters:
+        - { name: queued, in: query, schema: { type: boolean, default: false } }
+      responses:
+        '201':
+          description: Saved
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Receipt' } }
+        '202':
+          description: Queued
+          headers:
+            Retry-After: { required: true, schema: { type: integer, format: int32 } }
+  /summary:
+    get:
+      operationId: GetSummary
+      responses:
+        '200':
+          description: Count
+          content:
+            application/json: { schema: { type: integer, format: int32 } }
+  /health-information:
+    get:
+      operationId: GetHealth
+      security: []
+      responses:
+        '200':
+          description: Status
+          content: { application/json: { schema: { type: string } } }
+  /checks/{zone}:
+    parameters:
+      - { name: zone, in: path, required: true, schema: { $ref: '#/components/schemas/Zone' } }
+      - { name: limit, in: query, schema: { type: integer, format: int32, default: 10 } }
+    get:
+      operationId: InspectStock
+      tags: [Examples]
+      deprecated: true
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, format: int32, default: 2, minimum: 1 } }
+        - name: level
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema: { type: array, items: { $ref: '#/components/schemas/Level' } }
+        - name: X-Tags
+          in: header
+          required: true
+          style: simple
+          explode: false
+          schema: { type: array, minItems: 1, items: { type: string, minLength: 1 } }
+      responses:
+        '200':
+          description: Echo effective stock parameters
+          headers:
+            X-Zone: { required: true, schema: { $ref: '#/components/schemas/Zone' } }
+            X-Tags: { required: true, schema: { type: array, items: { type: string } } }
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Stock' } }
+  /checks:
+    post:
+      operationId: ValidateProduct
+      tags: [Examples]
+      x-roles: [writer]
+      requestBody:
+        description: Product validation without persistence
+        required: true
+        content:
+          application/vnd.store.product+json:
+            schema: { $ref: '#/components/schemas/Product' }
+            example: { sku: pen, secret: shared }
+      responses:
+        '202':
+          description: Validated
+          content:
+            application/vnd.store.product+json:
+              schema: { $ref: '#/components/schemas/Product' }
+        default:
+          description: Validation problem
+          content:
+            application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } }
+  /checks/remark:
+    put:
+      operationId: ReplaceRemark
+      x-roles: [writer]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: [string, 'null'], maxLength: 4 }
+      responses:
+        '200':
+          description: The supplied value, including JSON null
+          content:
+            application/json:
+              schema: { type: [string, 'null'] }
+  /checks/contact:
+    post:
+      operationId: CheckContact
+      x-openapi-mediator: { kind: query }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContactChoice' }
+      responses:
+        '200':
+          description: Echo a disjoint anyOf selection
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContactChoice' }
+  /partners/{segment}/{area}:
+    parameters:
+      - { name: segment, in: path, required: true, style: matrix, explode: true, schema: { type: array, items: { type: string } } }
+      - { name: area, in: path, required: true, style: label, explode: false, schema: { type: string } }
+    post:
+      operationId: PartnerUpload
+      tags: [Examples]
+      x-openapi-mediator: { generate: false }
+      description: Integration owned by the partner gateway
+      security:
+        - Partner: [orders, manage]
+          Certificate: []
+        - Directory: [orders]
+        - Basic: []
+        - Bearer: []
+        - PartnerKey: []
+          Session: []
+      parameters:
+        - name: sessionHint
+          in: cookie
+          style: form
+          explode: true
+          schema: { type: string }
+          examples:
+            direct: { value: example }
+        - name: free
+          in: query
+          style: form
+          allowReserved: true
+          allowEmptyValue: true
+          schema: { type: string }
+        - name: codes
+          in: query
+          style: spaceDelimited
+          explode: false
+          schema: { type: array, items: { type: string } }
+        - name: ids
+          in: query
+          style: pipeDelimited
+          explode: false
+          schema: { type: array, items: { type: integer } }
+        - name: filter
+          in: query
+          style: deepObject
+          explode: true
+          schema: { type: object, properties: { active: { type: boolean } } }
+        - name: coordinate
+          in: query
+          content:
+            application/json:
+              schema: { type: object, properties: { x: { type: number } } }
+              example: { x: 4 }
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [notifyUrl, document]
+              properties:
+                notifyUrl: { type: string, format: uri }
+                document: { type: string, contentMediaType: application/pdf }
+            encoding:
+              document:
+                contentType: application/pdf
+                headers:
+                  X-Part-Id: { schema: { type: integer } }
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                notifyUrl: { type: string, format: uri }
+                codes: { type: array, items: { type: string } }
+            encoding:
+              codes: { style: form, explode: true, allowReserved: true }
+          application/vnd.store.manifest+json:
+            schema: { $ref: '#/components/schemas/PartnerManifest' }
+          application/xml:
+            schema: { $ref: '#/components/schemas/XmlEnvelope' }
+          application/octet-stream: {}
+      callbacks:
+        onStatus: { $ref: '#/components/callbacks/OrderNotification' }
+      responses:
+        '1XX': { description: Informational }
+        '2XX':
+          description: Success
+          headers:
+            X-Data:
+              content:
+                application/json: { schema: { type: object } }
+            X-Tracking:
+              schema: { type: string }
+              examples: { sample: { value: TRACK } }
+          content:
+            application/*: { schema: { type: string } }
+            '*/*': {}
+          links:
+            retry:
+              operationRef: '#/paths/~1partners~1%7Bsegment%7D~1%7Barea%7D/post'
+              parameters:
+                segment: '$request.path.segment'
+                area: '$request.path.area'
+                coordinate: '$request.query.coordinate'
+              requestBody: '$request.body'
+        '3XX': { description: Redirect }
+        '4XX': { description: Invalid request }
+        '5XX': { description: Server error }
+        default: { description: Undeclared status }
+  /examples/diagnostics:
+    trace:
+      operationId: InspectGateway
+      x-openapi-mediator: { generate: false }
+      security: [{}, { Bearer: [] }]
+      responses: { '200': { description: Gateway trace } }
+  /labels:
+    post:
+      operationId: ReadLabel
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/LabelInput' } }
+          application/x-www-form-urlencoded: { schema: { $ref: '#/components/schemas/LabelInput' } }
+          multipart/form-data: { schema: { $ref: '#/components/schemas/LabelInput' } }
+          application/xml: { schema: { $ref: '#/components/schemas/LabelInput' } }
+          text/plain: { schema: { type: string, minLength: 2 } }
+          application/octet-stream: {}
+      responses:
+        '200':
+          description: Decoded label
+          content: { text/plain: { schema: { type: string } } }
+  /representations:
+    get:
+      operationId: SelectRepresentation
+      parameters:
+        - { name: mode, in: query, required: true, schema: { type: integer, format: int32, minimum: 0, maximum: 4 } }
+      responses:
+        '1XX': { description: Informational }
+        '200':
+          description: Requested representation
+          content:
+            text/plain: { schema: { type: string } }
+            application/*: { schema: { type: string } }
+            '*/*': {}
+        '204': { description: No representation }
+        '2XX':
+          description: Queued
+          headers:
+            X-Queue: { required: true, schema: { type: string } }
+          content:
+            application/json: { schema: { type: string } }
+        '3XX': { description: Redirect }
+        '4XX': { description: Client error }
+        '5XX': { description: Server error }
+  /formats:
+    post:
+      operationId: CheckFormats
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/FormatCatalog' } }
+      responses:
+        '204': { description: All supplied formats validated }
+  /files/form:
+    post:
+      operationId: StoreAttachments
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title, document]
+              properties:
+                title: { type: string, minLength: 2 }
+                document: { type: string, format: binary, minLength: 1 }
+                images:
+                  type: array
+                  maxItems: 2
+                  items: { type: string, format: binary }
+            encoding:
+              document: { contentType: application/pdf }
+              images: { contentType: 'image/png, image/jpeg' }
+      responses:
+        '200':
+          description: Attachment summary
+          content: { application/json: { schema: { type: string } } }
+  /files/hash:
+    post:
+      operationId: HashFile
+      requestBody:
+        required: true
+        content:
+          application/octet-stream: {}
+          application/pdf: { schema: { type: string, format: binary, minLength: 2, maxLength: 1024 } }
+      responses:
+        '200':
+          description: SHA-256 digest
+          content: { application/json: { schema: { type: string } } }
+  /exports/{id}:
+    get:
+      operationId: Download
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: File
+          content: { application/octet-stream: { schema: { type: string, format: binary } } }
+components:
+  securitySchemes:
+    StoreRole:
+      type: apiKey
+      description: Development role
+      in: header
+      name: X-Store-Role
+    AlternateStoreRole: { $ref: '#/components/securitySchemes/StoreRole' }
+    PartnerKey: { type: apiKey, in: query, name: partnerKey }
+    Session: { type: apiKey, in: cookie, name: session }
+    Basic: { type: http, scheme: basic }
+    Bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+    Certificate: { type: mutualTLS }
+    Directory:
+      type: openIdConnect
+      openIdConnectUrl: https://identity.example.org/.well-known/openid-configuration
+    Partner:
+      type: oauth2
+      flows:
+        implicit:
+          authorizationUrl: https://identity.example.org/authorize
+          refreshUrl: https://identity.example.org/refresh
+          scopes: { orders: Read orders }
+        password:
+          tokenUrl: https://identity.example.org/token
+          refreshUrl: https://identity.example.org/refresh
+          scopes: { orders: Read orders }
+        clientCredentials:
+          tokenUrl: https://identity.example.org/token
+          refreshUrl: https://identity.example.org/refresh
+          scopes: { orders: Read orders }
+        authorizationCode:
+          authorizationUrl: https://identity.example.org/authorize
+          tokenUrl: https://identity.example.org/token
+          refreshUrl: https://identity.example.org/refresh
+          scopes: { orders: Read orders, manage: Manage orders }
+  pathItems:
+    InventoryEvent:
+      summary: Event delivered by a partner
+      description: The receiving application owns the callback endpoint.
+      post:
+        operationId: InventoryAdjusted
+        requestBody:
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Receipt' }
+        responses:
+          '204': { description: Acknowledged }
+  examples:
+    OrderExample:
+      summary: Small order
+      description: A minimal valid write
+      value: { reference: EX-001, quantity: 2 }
+    RemoteOrder:
+      summary: External order fixture
+      externalValue: https://example.org/fixtures/order.json
+  links:
+    OrderById:
+      operationId: GetOrder
+      parameters:
+        orderId: '$response.body#/id'
+      description: Read the created resource
+      server:
+        url: https://east.example.org/api/v1
+  callbacks:
+    OrderNotification:
+      '{$request.body#/notifyUrl}':
+        post:
+          operationId: ReceiveNotification
+          requestBody:
+            required: true
+            content:
+              application/json: { schema: { $ref: '#/components/schemas/Receipt' } }
+          responses:
+            '204': { description: Delivered }
+  parameters:
+    # Serialization examples use item=red, [red, tan] and {x: 1, y: 2}.
+    matrixpathCompactString: { name: item, in: path, required: true, style: matrix, explode: false, schema: { type: string }, example: ';item=red', x-undefined-wire: ';item' }
+    matrixpathCompactArray: { name: item, in: path, required: true, style: matrix, explode: false, schema: { type: array, items: { type: string } }, example: ';item=red,tan' }
+    matrixpathCompactObject: { name: item, in: path, required: true, style: matrix, explode: false, schema: { type: object, properties: { x: { type: integer }, y: { type: integer } } }, example: ';item=x,1,y,2' }
+    matrixpathExplodedString: { name: item, in: path, required: true, style: matrix, explode: true, schema: { type: string }, example: ';item=red', x-undefined-wire: ';item' }
+    matrixpathExplodedArray: { name: item, in: path, required: true, style: matrix, explode: true, schema: { type: array, items: { type: string } }, example: ';item=red;item=tan' }
+    matrixpathExplodedObject: { name: item, in: path, required: true, style: matrix, explode: true, schema: { type: object, properties: { x: { type: integer }, y: { type: integer } } }, example: ';x=1;y=2' }
+    labelpathCompactString: { name: item, in: path, required: true, style: label, explode: false, schema: { type: string }, example: '.red', x-undefined-wire: '.' }
+    labelpathCompactArray: { name: item, in: path, required: true, style: label, explode: false, schema: { type: array, items: { type: string } }, example: '.red,tan' }
+    labelpathCompactObject: { name: item, in: path, required: true, style: label, explode: false, schema: { type: object, properties: { x: { type: integer }, y: { type: integer } } }, example: '.x,1,y,2' }
+    labelpathExplodedString: { name: item, in: path, required: true, style: label, explode: true, schema: { type: string }, example: '.red', x-undefined-wire: '.' }
+    labelpathExplodedArray: { name: item, in: path, required: true, style: label, explode: true, schema: { type: array, items: { type: string } }, example: '.red.tan' }
+    labelpathExplodedObject: { name: item, in: path, required: true, style: label, explode: true, schema: { type: object, properties: { x: { type: integer }, y: { type: integer } } }, example: '.x=1.y=2' }
+    simpleheaderCompactString: { name: item, in: header, style: simple, explode: false, schema: { type: string }, example: 'red', x-undefined-wire: '' }
+    simpleheaderCompactArray: { name: item, in: header, style: simple, explode: false, schema: { type: array, items: { type: string } }, example: 'red,tan' }
+    simpleheaderCompactObject: { name: item, in: header, style: simple, explode: false, schema: { type: object, properties: { x: { type: integer }, y: { type: integer } } }, example: 'x,1,y,2' }
+    simpleheaderExplodedString: { name: item, in: header, style: simple, explode: true, schema: { type: string }, example: 'red', x-undefined-wire: '' }
+    simpleheaderExplodedArray: { name: item, in: header, style: simple, explode: true, schema: { type: array, items: { type: string } }, example: 'red,tan' }
+    simpleheaderExplodedObject: { name: item, in: header, style: simple, explode: true, schema: { type: object, properties: { x: { type: integer }, y: { type: integer } } }, example: 'x=1,y=2' }
+    simplepathCompactString: { name: item, in: path, required: true, style: simple, explode: false, schema: { type: string }, example: 'red', x-undefined-wire: '' }
+    simplepathCompactArray: { name: item, in: path, required: true, style: simple, explode: false, schema: { type: array, items: { type: string } }, example: 'red,tan' }
+    simplepathCompactObject: { name: item, in: path, required: true, style: simple, explode: false, schema: { type: object, properties: { x: { type: integer }, y: { type: integer } } }, example: 'x,1,y,2' }
+    simplepathExplodedString: { name: item, in: path, required: true, style: simple, explode: true, schema: { type: string }, example: 'red', x-undefined-wire: '' }
+    simplepathExplodedArray: { name: item, in: path, required: true, style: simple, explode: true, schema: { type: array, items: { type: string } }, example: 'red,tan' }
+    simplepathExplodedObject: { name: item, in: path, required: true, style: simple, explode: true, schema: { type: object, properties: { x: { type: integer }, y: { type: integer } } }, example: 'x=1,y=2' }
+    formqueryCompactString: { name: item, in: query, style: form, explode: false, schema: { type: string }, example: 'item=red', x-undefined-wire: 'item=' }
+    formqueryCompactArray: { name: item, in: query, style: form, explode: false, schema: { type: array, items: { type: string } }, example: 'item=red,tan' }
+    formqueryCompactObject: { name: item, in: query, style: form, explode: false, schema: { type: object, properties: { x: { type: integer }, y: { type: integer } } }, example: 'item=x,1,y,2' }
+    formqueryExplodedString: { name: item, in: query, style: form, explode: true, schema: { type: string }, example: 'item=red', x-undefined-wire: 'item=' }
+    formqueryExplodedArray: { name: item, in: query, style: form, explode: true, schema: { type: array, items: { type: string } }, example: 'item=red&item=tan' }
+    formqueryExplodedObject: { name: item, in: query, style: form, explode: true, schema: { type: object, properties: { x: { type: integer }, y: { type: integer } } }, example: 'x=1&y=2' }
+    spaceDelimitedqueryCompactArray: { name: item, in: query, style: spaceDelimited, explode: false, schema: { type: array, items: { type: string } }, example: 'item=red%20tan' }
+    spaceDelimitedqueryCompactObject: { name: item, in: query, style: spaceDelimited, explode: false, schema: { type: object, properties: { x: { type: integer }, y: { type: integer } } }, example: 'item=x%201%20y%202' }
+    pipeDelimitedqueryCompactArray: { name: item, in: query, style: pipeDelimited, explode: false, schema: { type: array, items: { type: string } }, example: 'item=red%7Ctan' }
+    pipeDelimitedqueryCompactObject: { name: item, in: query, style: pipeDelimited, explode: false, schema: { type: object, properties: { x: { type: integer }, y: { type: integer } } }, example: 'item=x%7C1%7Cy%7C2' }
+    deepObjectqueryExplodedObject: { name: item, in: query, style: deepObject, explode: true, schema: { type: object, properties: { x: { type: integer }, y: { type: integer } } }, example: 'item%5Bx%5D=1&item%5By%5D=2' }
+    OrderId: { name: orderId, in: path, style: simple, explode: false, required: true, schema: { type: string, format: uuid } }
+  headers:
+    ETag:
+      description: Version of the order
+      required: true
+      deprecated: false
+      style: simple
+      explode: false
+      schema: { type: string }
+      example: '"v1"'
+  responses:
+    Order:
+      description: Details
+      content:
+        application/json: { schema: { $ref: '#/components/schemas/Order' } }
+    Orders:
+      description: Matching orders
+      content:
+        application/json:
+          schema: { type: array, items: { $ref: '#/components/schemas/Order' } }
+  requestBodies:
+    OrderInput:
+      description: Order creation or replacement payload
+      required: true
+      content:
+        application/json:
+            schema: { $ref: '#/components/schemas/OrderInput' }
+            examples:
+              small: { $ref: '#/components/examples/OrderExample' }
+              remote: { $ref: '#/components/examples/RemoteOrder' }
+  schemas:
+    # Additional schema vocabulary for the partner contract, validated independently.
+    FormatCatalog:
+      type: object
+      properties:
+        duration: { type: string, format: duration, examples: ['P3DT4H'] }
+        idn-email: { type: string, format: idn-email, examples: ['team@bücher.example'] }
+        hostname: { type: string, format: hostname, examples: ['shop.example'] }
+        idn-hostname: { type: string, format: idn-hostname, examples: ['bücher.example'] }
+        ipv4: { type: string, format: ipv4, examples: ['192.0.2.1'] }
+        ipv6: { type: string, format: ipv6, examples: ['2001:db8::1'] }
+        iri: { type: string, format: iri, examples: ['https://example.org/café'] }
+        iri-reference: { type: string, format: iri-reference, examples: ['../café'] }
+        uri-template: { type: string, format: uri-template, examples: ['/orders/{id}'] }
+        json-pointer: { type: string, format: json-pointer, examples: ['/foo~1bar/0'] }
+        relative-json-pointer: { type: string, format: relative-json-pointer, examples: ['1/part'] }
+        regex: { type: string, format: regex, examples: ['^test+$'] }
+    PartnerManifest:
+      $schema: 'https://json-schema.org/draft/2020-12/schema'
+      $id: 'https://example.org/store/manifest'
+      $anchor: manifest
+      $dynamicAnchor: node
+      $comment: Keep the cross-field constraints with the partner contract.
+      title: Manifest
+      description: Partner shipment with one or two priority labels
+      externalDocs: { url: 'https://example.org/manifest' }
+      examples:
+        - { mode: pickup, station: Main, labels: [priority] }
+      type: object
+      $defs:
+        key: { type: string, pattern: '^[a-z]+$' }
+      required: [mode, labels]
+      properties:
+        mode: { type: string, enum: [pickup, delivery] }
+        station: { type: string }
+        address: { type: string, minLength: 1 }
+        owner: { $ref: '#/$defs/key' }
+        child: { $dynamicRef: '#node' }
+        labels:
+          type: array
+          contains: { const: priority }
+          minContains: 1
+          maxContains: 2
+          items: { type: string }
+        location:
+          type: array
+          minItems: 2
+          prefixItems: [{ type: number }, { type: number }]
+          unevaluatedItems: false
+        attachment:
+          type: string
+          contentEncoding: base64
+          contentMediaType: application/json
+          contentSchema: { type: object, required: [id] }
+        extra: true
+        forbidden: false
+        legacy:
+          type: boolean
+          default: false
+          deprecated: true
+          example: false
+      patternProperties:
+        '^x-': { type: integer }
+      propertyNames: { pattern: '^[a-z][a-z-]*$' }
+      dependentRequired:
+        attachment: [owner]
+      dependentSchemas:
+        child: { required: [owner] }
+      if: { properties: { mode: { const: pickup } } }
+      then: { required: [station] }
+      else: { required: [address] }
+      not: { required: [station, address] }
+      unevaluatedProperties: false
+    PartnerVocabulary:
+      $schema: 'https://json-schema.org/draft/2020-12/schema'
+      $id: 'https://example.org/store/meta'
+      $vocabulary:
+        'https://json-schema.org/draft/2020-12/vocab/core': true
+        'https://json-schema.org/draft/2020-12/vocab/validation': true
+      type: [object, boolean]
+    Zone: { type: string, enum: [north-east, south] }
+    Level: { type: integer, enum: [-1, 0, 2] }
+    Stock:
+      type: object
+      required: [limit, level]
+      properties:
+        limit: { type: integer, format: int32 }
+        level: { type: array, items: { $ref: '#/components/schemas/Level' } }
+    Product:
+      type: object
+      additionalProperties: false
+      required: [id, sku, secret]
+      properties:
+        id: { type: string, format: uuid, readOnly: true }
+        sku: { type: string, minLength: 1, maxLength: 10, pattern: '^[a-z]+$' }
+        secret: { type: string, format: password, writeOnly: true, minLength: 2 }
+        note: { type: [string, 'null'] }
+        active: { type: boolean }
+        revision: { type: integer, format: int64, minimum: 0, maximum: 10 }
+        discount: { type: number, format: float, exclusiveMinimum: 0, exclusiveMaximum: 1 }
+        price: { type: number, format: decimal, multipleOf: 0.01 }
+        size: { type: number, format: double }
+        stamp: { type: string, format: date-time }
+        day: { type: string, format: date }
+        time: { type: string, format: time }
+        url: { type: string, format: uri }
+        relative: { type: string, format: uri-reference }
+        attachment: { type: string, format: byte, contentEncoding: base64 }
+        categories: { type: array, minItems: 1, maxItems: 2, uniqueItems: true, items: { type: string } }
+        levels: { type: array, items: { $ref: '#/components/schemas/Level' } }
+        metadata: { type: object, minProperties: 1, maxProperties: 2, additionalProperties: true }
+        anything: {}
+        child: { $ref: '#/components/schemas/ProductNode' }
+    ProductNode:
+      x-openapi-mediator: { name: ProductTree }
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1 }
+        children: { type: array, items: { $ref: '#/components/schemas/ProductNode' } }
+    LabelInput:
+      type: object
+      xml: {name: label}
+      additionalProperties: false
+      required: [value]
+      properties:
+        value: {type: string, minLength: 2}
+    XmlEnvelope:
+      type: object
+      xml:
+        name: order
+        namespace: https://example.org/orders
+        prefix: shop
+      properties:
+        id:
+          type: integer
+          xml: { attribute: true }
+        labels:
+          type: array
+          xml: { wrapped: true, name: labels }
+          items:
+            type: string
+            xml: { name: label }
+    OrderStatus: { type: string, enum: [pending, in-progress, completed] }
+    Problem:
+      type: object
+      properties: { title: { type: string } }
+    Order:
+      type: object
+      required: [id, reference, status, quantity]
+      properties:
+        id: { type: string, format: uuid }
+        reference: { type: string }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        quantity: { type: integer, format: int32 }
+        note: { type: [string, 'null'] }
+        tags: { type: array, items: { type: string } }
+    OrderInput:
+      type: object
+      additionalProperties: false
+      required: [reference, quantity]
+      properties:
+        reference: { type: string, minLength: 3, maxLength: 30, pattern: '^[A-Za-z0-9-]+$' }
+        quantity: { type: integer, format: int32, minimum: 1, maximum: 100 }
+        tags: { type: array, maxItems: 3, uniqueItems: true, items: { type: string, minLength: 2 } }
+        address: { $ref: '#/components/schemas/Address' }
+        delivery:
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [pickup]
+              properties: { pickup: { type: string, minLength: 2 } }
+            - type: object
+              additionalProperties: false
+              required: [shipTo]
+              properties: { shipTo: { $ref: '#/components/schemas/Address' } }
+        weights:
+          type: object
+          minProperties: 1
+          additionalProperties: { type: number, exclusiveMinimum: 0, maximum: 500, multipleOf: 0.5 }
+        labels:
+          type: object
+          maxProperties: 3
+          properties: { primary: { type: string } }
+          additionalProperties: { type: string, minLength: 2 }
+        metadata:
+          allOf:
+            - type: object
+              required: [source]
+              properties: { source: { type: [string, 'null'], maxLength: 2 } }
+            - type: object
+              properties:
+                enabled: { type: boolean }
+                revision: { type: integer, enum: [0, 1, 2] }
+                source: { type: [string, 'null'], pattern: '^[^!]*$' }
+    Address:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+    Shipment:
+      oneOf:
+        - { $ref: '#/components/schemas/Pickup' }
+        - { $ref: '#/components/schemas/Courier' }
+      discriminator: { propertyName: mode }
+    Pickup:
+      type: object
+      required: [mode, station]
+      properties:
+        mode: { type: string, enum: [Pickup] }
+        station: { type: string, minLength: 2 }
+    Courier:
+      type: object
+      required: [mode, priority]
+      properties:
+        mode: { type: string, const: Courier }
+        priority: { type: integer, minimum: 1 }
+    SearchValue:
+      oneOf: [{ type: string, minLength: 1 }, { type: integer, format: int64, minimum: 0 }]
+    ContactChoice:
+      anyOf:
+        - { $ref: '#/components/schemas/MailContact' }
+        - { $ref: '#/components/schemas/DeskContact' }
+      discriminator:
+        propertyName: channel
+        mapping:
+          email: '#/components/schemas/MailContact'
+          desk: '#/components/schemas/DeskContact'
+    MailContact:
+      type: object
+      additionalProperties: false
+      required: [channel, address]
+      properties:
+        channel: { type: string, const: email }
+        address: { type: string, format: email }
+    DeskContact:
+      type: object
+      additionalProperties: false
+      required: [channel, extension]
+      properties:
+        channel: { type: string, const: desk }
+        extension: { type: integer, format: int32, minimum: 100, maximum: 999 }
+    Payment:
+      oneOf:
+        - { $ref: '#/components/schemas/CardPayment' }
+        - { $ref: '#/components/schemas/BankPayment' }
+      discriminator:
+        propertyName: kind
+        mapping:
+          card: '#/components/schemas/CardPayment'
+          bank: '#/components/schemas/BankPayment'
+    CardPayment:
+      type: object
+      required: [kind, token]
+      additionalProperties: false
+      properties:
+        kind: { type: string, const: card }
+        token: { type: string, minLength: 2 }
+    BankPayment:
+      type: object
+      required: [kind, reference]
+      additionalProperties: false
+      properties:
+        kind: { type: string, const: bank }
+        reference: { type: string }
+    Receipt:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }

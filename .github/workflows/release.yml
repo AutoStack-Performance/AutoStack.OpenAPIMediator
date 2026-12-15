@@ -1,0 +1,134 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: github.repository == 'AutoStack-Performance/AutoStack.OpenAPIMediator' && !github.event.deleted
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate tag, ancestry and required approval
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor HEAD origin/main
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/environments/nuget" > "$RUNNER_TEMP/environment.json"
+          version=$(python3 -B tests/Release/check_release.py "$GITHUB_REF_NAME" --environment "$RUNNER_TEMP/environment.json")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: preflight
+    uses: ./.github/workflows/verify.yml
+
+  pack:
+    needs: [preflight, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ needs.preflight.outputs.version }}
+    outputs:
+      digest: ${{ steps.package.outputs.digest }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Pack and inspect the tagged commit
+        id: package
+        run: |
+          set -euo pipefail
+          dotnet restore --locked-mode
+          dotnet build -c Release --no-restore -p:ContinuousIntegrationBuild=true
+          dotnet pack src/AutoStack.OpenAPIMediator.Package -c Release --no-build -o artifacts/release \
+            -p:PackageVersion="$VERSION" -p:RepositoryCommit="$GITHUB_SHA"
+          file="artifacts/release/AutoStack.OpenAPIMediator.$VERSION.nupkg"
+          digest=$(python3 -B tests/Release/check_release.py "$GITHUB_REF_NAME" --archive "$file" --commit "$GITHUB_SHA")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Review $VERSION at $GITHUB_SHA with SHA-256 $digest" >> "$GITHUB_STEP_SUMMARY"
+      - name: Install this archive and verify actual HTTP responses
+        shell: pwsh
+        run: ./tests/HelloWorld/verify.ps1 -Package "artifacts/release/AutoStack.OpenAPIMediator.$env:VERSION.nupkg"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: release-${{ env.VERSION }}-${{ github.run_attempt }}
+          path: artifacts/release/
+          if-no-files-found: error
+
+  publish:
+    needs: [preflight, pack]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: nuget
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      FILE: AutoStack.OpenAPIMediator.${{ needs.preflight.outputs.version }}.nupkg
+      DIGEST: ${{ needs.pack.outputs.digest }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.pack.outputs.artifact }}
+          merge-multiple: true
+      - name: Verify approved archive
+        run: |
+          printf '%s  %s\n' "$DIGEST" "$FILE" | sha256sum --check -
+          sha256sum --check "$FILE.sha256"
+      - uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        id: login
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: Publish to NuGet
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "$FILE" --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY"
+
+  github-release:
+    needs: [preflight, pack, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      FILE: AutoStack.OpenAPIMediator.${{ needs.preflight.outputs.version }}.nupkg
+      DIGEST: ${{ needs.pack.outputs.digest }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.pack.outputs.artifact }}
+          merge-multiple: true
+      - name: Create GitHub release with generated notes and the verified package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' "$DIGEST" "$FILE" | sha256sum --check -
+          sha256sum --check "$FILE.sha256"
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease --latest=false); fi
+          gh release create "$GITHUB_REF_NAME" "$FILE" "$FILE.sha256" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --generate-notes --title "$GITHUB_REF_NAME" "${flags[@]}"

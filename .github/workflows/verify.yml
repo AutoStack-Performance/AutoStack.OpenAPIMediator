@@ -1,0 +1,61 @@
+name: Verify
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: python -m pip install -r tests/Specification/requirements.txt
+      - run: python -B tests/Release/test_release.py -v
+      - run: python -B tests/Specification/audit.py -v
+      - run: python -B tests/Specification/matrix.py
+      - run: python -B tests/Specification/audit32.py -v
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet restore --locked-mode
+      - run: dotnet build -c Release --no-restore
+      - name: Verify Hello World as a package consumer
+        shell: pwsh
+        run: ./tests/HelloWorld/verify.ps1
+      - run: python -B tests/Specification/static-documents.py
+      - run: dotnet test -c Release --no-build --logger trx --results-directory artifacts/results
+      - name: Check Visual Studio design-time inputs
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tests/DesignTime/verify.ps1
+      - name: Generate and compare ASP.NET OpenAPI
+        shell: pwsh
+        run: |
+          ./tests/Specification/export-store.ps1
+          python -B tests/Specification/compare-store.py
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Publish Native AOT and exercise Store over HTTP
+        shell: pwsh
+        run: ./tests/Native/verify.ps1
+      - run: dotnet pack src/AutoStack.OpenAPIMediator.Package -c Release --no-build -o artifacts/feed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: verification-${{ matrix.os }}
+          path: |
+            artifacts/results/
+            artifacts/native-results/
+            artifacts/feed/
+            docs/store.openapi-diff.json

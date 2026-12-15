@@ -1,0 +1,23 @@
+name: Bug report
+description: Report a reproducible generation or runtime problem
+body:
+  - type: input
+    id: versions
+    attributes:
+      label: Package, SDK, Mediator, operating system and IDE versions
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: Include synthetic YAML or JSON, project settings and steps. Remove secrets and private data.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual results
+      description: Include relevant OAM codes or HTTP responses. Report security issues privately.
+    validations:
+      required: true

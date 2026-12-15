@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <PackageId>AutoStack.OpenAPIMediator</PackageId>
+    <IsPackable>true</IsPackable>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Authors>AutoStack Performance contributors</Authors>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/AutoStack-Performance/AutoStack.OpenAPIMediator</PackageProjectUrl>
+    <PackageTags>OpenAPI;MinimalAPIs;Mediator;SourceGenerator;NativeAOT</PackageTags>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <Description>OpenAPI source generation for ASP.NET Core Minimal APIs and Mediator.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/AutoStack-Performance/AutoStack.OpenAPIMediator</RepositoryUrl>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackCompilerAssets</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../AutoStack.OpenAPIMediator.Generator/AutoStack.OpenAPIMediator.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="../AutoStack.OpenAPIMediator.Analyzers/AutoStack.OpenAPIMediator.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Update="THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <None Update="README.md" Pack="true" PackagePath="/" />
+    <None Update="build/*.targets" Pack="true" PackagePath="build/AutoStack.OpenAPIMediator.targets" />
+  </ItemGroup>
+  <Import Project="CompilerAssets.targets" />
+  <Target Name="PackCompilerAssets" DependsOnTargets="CollectCompilerAssets">
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="@(OamCompilerAsset)" PackagePath="analyzers/dotnet/cs" />
+    </ItemGroup>
+  </Target>
+</Project>

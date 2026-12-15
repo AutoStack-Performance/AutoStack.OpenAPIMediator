@@ -1,0 +1,8 @@
+{
+  "$id": "https://example.org/store/base-tree",
+  "$dynamicAnchor": "node",
+  "type": "object",
+  "properties": {
+    "children": { "type": "array", "items": { "$dynamicRef": "#node" } }
+  }
+}

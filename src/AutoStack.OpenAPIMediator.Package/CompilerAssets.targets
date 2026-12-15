@@ -1,0 +1,13 @@
+<Project>
+  <!-- The Roslyn host supplies Microsoft.CodeAnalysis and System.Collections.Immutable. -->
+  <Target Name="CollectCompilerAssets" DependsOnTargets="ResolveProjectReferences">
+    <PropertyGroup>
+      <_OamGenerator>$(MSBuildThisFileDirectory)../AutoStack.OpenAPIMediator.Generator/bin/$(Configuration)/netstandard2.0/</_OamGenerator>
+    </PropertyGroup>
+    <ItemGroup>
+      <OamCompilerAsset Include="$(_OamGenerator)*.dll"
+                        Exclude="$(_OamGenerator)Microsoft.CodeAnalysis*.dll;$(_OamGenerator)System.Collections.Immutable.dll;$(_OamGenerator)System.Reflection.Metadata.dll" />
+      <OamCompilerAsset Include="$(MSBuildThisFileDirectory)../AutoStack.OpenAPIMediator.Analyzers/bin/$(Configuration)/netstandard2.0/AutoStack.OpenAPIMediator.Analyzers.dll" />
+    </ItemGroup>
+  </Target>
+</Project>

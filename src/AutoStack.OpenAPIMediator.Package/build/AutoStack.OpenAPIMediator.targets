@@ -1,0 +1,35 @@
+<Project>
+  <PropertyGroup>
+    <OpenApiMediatorEnabled Condition="'$(OpenApiMediatorEnabled)' == ''">true</OpenApiMediatorEnabled>
+    <OpenApiMediatorValidateHandlers Condition="'$(OpenApiMediatorValidateHandlers)' == ''">true</OpenApiMediatorValidateHandlers>
+    <_OpenApiMediatorOutputs>$(OpenApiMediatorGenerate.Replace(';', ','))</_OpenApiMediatorOutputs>
+  </PropertyGroup>
+  <ItemGroup>
+    <CompilerVisibleProperty Include="OpenApiMediatorEnabled;OpenApiMediatorValidateHandlers;_OpenApiMediatorOutputs" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OamDocument" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OamName" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OamNamespace" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OamRoutePrefix" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OamReference" />
+    <AdditionalFiles Include="@(OpenApiMediatorReference)" OamReference="true" Condition="'$(OpenApiMediatorEnabled)' == 'true'" />
+    <AdditionalFiles Include="@(OpenApiMediatorDocument)" Condition="'$(OpenApiMediatorEnabled)' == 'true'">
+      <OamDocument>true</OamDocument>
+      <OamName>%(Name)</OamName>
+      <OamNamespace>%(Namespace)</OamNamespace>
+      <OamRoutePrefix>%(RoutePrefix)</OamRoutePrefix>
+    </AdditionalFiles>
+  </ItemGroup>
+  <!-- Roslyn writes current sources but leaves files from removed operations on disk.
+       Use CoreCompile's input timestamps to preserve the last snapshots on skipped builds. -->
+  <Target Name="_OpenApiMediatorRefreshSnapshots" BeforeTargets="CoreCompile"
+          Condition="'$(EmitCompilerGeneratedFiles)' == 'true' and '$(CompilerGeneratedFilesOutputPath)' != ''
+                     and '$(BuildingProject)' == 'true' and '$(DesignTimeBuild)' != 'true'
+                     and '$(SkipCompilerExecution)' != 'true'"
+          Inputs="$(MSBuildAllProjects);@(Compile);@(ReferencePathWithRefAssemblies);@(AdditionalFiles);@(Analyzer);@(EditorConfigFiles);@(CustomAdditionalCompileInputs)"
+          Outputs="@(IntermediateAssembly)">
+    <ItemGroup>
+      <_OpenApiMediatorOldSnapshot Include="$(CompilerGeneratedFilesOutputPath)/AutoStack.OpenAPIMediator.Generator/AutoStack.OpenAPIMediator.Generator.OpenApiMediatorGenerator/*.g.cs" />
+    </ItemGroup>
+    <Delete Files="@(_OpenApiMediatorOldSnapshot)" />
+  </Target>
+</Project>

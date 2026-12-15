@@ -1,0 +1,479 @@
+openapi: 3.1.0
+info: {title: Catalog, version: '1'}
+servers: [{url: /api/catalog}]
+security: []
+components:
+  schemas:
+    InventoryDialect:
+      $id: https://example.org/store/dialect/inventory
+      $schema: https://json-schema.org/draft/2020-12/schema
+      $vocabulary:
+        https://json-schema.org/draft/2020-12/vocab/core: true
+        https://json-schema.org/draft/2020-12/vocab/validation: true
+        https://json-schema.org/draft/2020-12/vocab/applicator: true
+        https://example.org/store/vocab/inventory: true
+        https://example.org/store/vocab/hints: false
+    Cursor:
+      type: object
+      required: [offset, total]
+      properties:
+        offset: {type: integer}
+        total: {type: integer}
+    PartnerManifest:
+      $schema: 'https://json-schema.org/draft/2020-12/schema'
+      $id: 'https://example.org/store/manifest'
+      $anchor: manifest
+      $dynamicAnchor: node
+      $comment: Keep the cross-field constraints with the partner contract.
+      title: Manifest
+      description: Partner shipment with one or two priority labels
+      externalDocs: { url: 'https://example.org/manifest' }
+      examples:
+        - { mode: pickup, station: Main, labels: [priority] }
+      type: object
+      $defs:
+        key: { type: string, pattern: '^[a-z]+$' }
+      required: [mode, labels]
+      properties:
+        mode: { type: string, enum: [pickup, delivery] }
+        station: { type: string }
+        address: { type: string, minLength: 1 }
+        owner: { $ref: '#/$defs/key' }
+        child: { $dynamicRef: '#node' }
+        labels:
+          type: array
+          contains: { const: priority }
+          minContains: 1
+          maxContains: 2
+          items: { type: string }
+        location:
+          type: array
+          minItems: 2
+          prefixItems: [{ type: number }, { type: number }]
+          unevaluatedItems: false
+        attachment:
+          type: string
+          contentEncoding: base64
+          contentMediaType: application/json
+          contentSchema: { type: object, required: [id] }
+        extra: true
+        forbidden: false
+        legacy:
+          type: boolean
+          default: false
+          deprecated: true
+          example: false
+      patternProperties:
+        '^x-': { type: integer }
+      propertyNames: { pattern: '^[a-z][a-z-]*$' }
+      dependentRequired:
+        attachment: [owner]
+      dependentSchemas:
+        child: { required: [owner] }
+      if: { properties: { mode: { const: pickup } } }
+      then: { required: [station] }
+      else: { required: [address] }
+      not: { required: [station, address] }
+      unevaluatedProperties: false
+webhooks:
+  entryChanged:
+    post:
+      operationId: EntryChanged
+      x-openapi-mediator: {route: /events/entry}
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: './catalog/models/Entry.json'}}
+      responses:
+        '204': {description: Recorded}
+paths:
+  /packs:
+    post:
+      operationId: CheckPacks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $schema: https://example.org/store/dialect/inventory
+              type: object
+              required: [count]
+              properties:
+                count: {type: integer, minimum: 1, packSize: 6}
+      responses:
+        '204': {description: Whole packs}
+  /tree:
+    post:
+      operationId: ValidateTree
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $id: https://example.org/store/tree
+              $dynamicAnchor: node
+              type: object
+              required: [sku]
+              properties:
+                sku: {type: string, minLength: 1}
+                children:
+                  type: array
+                  items: { $dynamicRef: './catalog/models/Tree.json#node' }
+      responses:
+        '204': {description: Every node is valid}
+  /headers:
+    get:
+      operationId: ReadHeaders
+      responses:
+        '204':
+          description: Pagination metadata
+          headers:
+            X-Page:
+              required: true
+              schema: { $ref: '#/components/schemas/Cursor' }
+            X-Fields:
+              required: true
+              explode: true
+              schema: { $ref: '#/components/schemas/Cursor' }
+            X-Data:
+              required: true
+              content:
+                application/json:
+                  schema: { $ref: '#/components/schemas/Cursor' }
+  /manifest:
+    post:
+      operationId: ValidateManifest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PartnerManifest' }
+      responses:
+        '204': {description: Accepted}
+  /classify:
+    post:
+      operationId: ClassifyValue
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, destination]
+              properties:
+                bins:
+                  type: array
+                  uniqueItems: true
+                  items:
+                    type: object
+                    required: [code]
+                    properties:
+                      code: { type: string }
+                      rank: { type: integer }
+                amount:
+                  anyOf:
+                    - {type: number, minimum: 5}
+                    - {type: number, multipleOf: 2}
+                destination:
+                  oneOf:
+                    - type: object
+                      required: [station]
+                      properties: {station: {type: string, minLength: 1}}
+                    - type: object
+                      required: [address]
+                      properties: {address: {type: string, minLength: 1}}
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /matching:
+    post:
+      operationId: MatchAlternatives
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value, pairs]
+              properties:
+                value:
+                  anyOf:
+                    - {type: number, minimum: 5}
+                    - {type: number, multipleOf: 2}
+                pairs:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: array
+                    minItems: 2
+                    prefixItems: [{type: integer}, {type: string}]
+                    items: false
+              additionalProperties: false
+      responses:
+        '204': {description: Accepted}
+  /mixed:
+    get:
+      operationId: MixedValues
+      parameters:
+        - {name: region, in: cookie, required: true, schema: {type: string}}
+        - {name: terms, in: query, allowReserved: true, allowEmptyValue: true, schema: {type: string}}
+        - name: point
+          in: query
+          required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [x]
+                properties: {x: {type: integer, minimum: 1}}
+        - name: label
+          in: header
+          required: true
+          content:
+            text/plain: {schema: {type: string}}
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /entries:
+    $ref: './catalog/paths/catalog.yaml'
+  /wire/matrixpathCompactString/{item}:
+    get:
+      operationId: ReadMatrixpathCompactString
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/matrixpathCompactString' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/matrixpathCompactArray/{item}:
+    get:
+      operationId: ReadMatrixpathCompactArray
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/matrixpathCompactArray' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/matrixpathCompactObject/{item}:
+    get:
+      operationId: ReadMatrixpathCompactObject
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/matrixpathCompactObject' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/matrixpathExplodedString/{item}:
+    get:
+      operationId: ReadMatrixpathExplodedString
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/matrixpathExplodedString' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/matrixpathExplodedArray/{item}:
+    get:
+      operationId: ReadMatrixpathExplodedArray
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/matrixpathExplodedArray' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/matrixpathExplodedObject/{item}:
+    get:
+      operationId: ReadMatrixpathExplodedObject
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/matrixpathExplodedObject' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/labelpathCompactString/{item}:
+    get:
+      operationId: ReadLabelpathCompactString
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/labelpathCompactString' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/labelpathCompactArray/{item}:
+    get:
+      operationId: ReadLabelpathCompactArray
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/labelpathCompactArray' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/labelpathCompactObject/{item}:
+    get:
+      operationId: ReadLabelpathCompactObject
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/labelpathCompactObject' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/labelpathExplodedString/{item}:
+    get:
+      operationId: ReadLabelpathExplodedString
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/labelpathExplodedString' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/labelpathExplodedArray/{item}:
+    get:
+      operationId: ReadLabelpathExplodedArray
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/labelpathExplodedArray' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/labelpathExplodedObject/{item}:
+    get:
+      operationId: ReadLabelpathExplodedObject
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/labelpathExplodedObject' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/simpleheaderCompactString:
+    get:
+      operationId: ReadSimpleheaderCompactString
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/simpleheaderCompactString' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/simpleheaderCompactArray:
+    get:
+      operationId: ReadSimpleheaderCompactArray
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/simpleheaderCompactArray' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/simpleheaderCompactObject:
+    get:
+      operationId: ReadSimpleheaderCompactObject
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/simpleheaderCompactObject' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/simpleheaderExplodedString:
+    get:
+      operationId: ReadSimpleheaderExplodedString
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/simpleheaderExplodedString' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/simpleheaderExplodedArray:
+    get:
+      operationId: ReadSimpleheaderExplodedArray
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/simpleheaderExplodedArray' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/simpleheaderExplodedObject:
+    get:
+      operationId: ReadSimpleheaderExplodedObject
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/simpleheaderExplodedObject' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/simplepathCompactString/{item}:
+    get:
+      operationId: ReadSimplepathCompactString
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/simplepathCompactString' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/simplepathCompactArray/{item}:
+    get:
+      operationId: ReadSimplepathCompactArray
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/simplepathCompactArray' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/simplepathCompactObject/{item}:
+    get:
+      operationId: ReadSimplepathCompactObject
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/simplepathCompactObject' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/simplepathExplodedString/{item}:
+    get:
+      operationId: ReadSimplepathExplodedString
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/simplepathExplodedString' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/simplepathExplodedArray/{item}:
+    get:
+      operationId: ReadSimplepathExplodedArray
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/simplepathExplodedArray' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/simplepathExplodedObject/{item}:
+    get:
+      operationId: ReadSimplepathExplodedObject
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/simplepathExplodedObject' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/formqueryCompactString:
+    get:
+      operationId: ReadFormqueryCompactString
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/formqueryCompactString' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/formqueryCompactArray:
+    get:
+      operationId: ReadFormqueryCompactArray
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/formqueryCompactArray' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/formqueryCompactObject:
+    get:
+      operationId: ReadFormqueryCompactObject
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/formqueryCompactObject' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/formqueryExplodedString:
+    get:
+      operationId: ReadFormqueryExplodedString
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/formqueryExplodedString' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/formqueryExplodedArray:
+    get:
+      operationId: ReadFormqueryExplodedArray
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/formqueryExplodedArray' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/formqueryExplodedObject:
+    get:
+      operationId: ReadFormqueryExplodedObject
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/formqueryExplodedObject' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/spaceDelimitedqueryCompactArray:
+    get:
+      operationId: ReadSpaceDelimitedqueryCompactArray
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/spaceDelimitedqueryCompactArray' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/spaceDelimitedqueryCompactObject:
+    get:
+      operationId: ReadSpaceDelimitedqueryCompactObject
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/spaceDelimitedqueryCompactObject' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/pipeDelimitedqueryCompactArray:
+    get:
+      operationId: ReadPipeDelimitedqueryCompactArray
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/pipeDelimitedqueryCompactArray' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/pipeDelimitedqueryCompactObject:
+    get:
+      operationId: ReadPipeDelimitedqueryCompactObject
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/pipeDelimitedqueryCompactObject' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/nested:
+    get:
+      operationId: SearchNested
+      parameters:
+        - name: filter
+          in: query
+          required: true
+          style: deepObject
+          explode: true
+          schema:
+            type: object
+            additionalProperties: false
+            required: [items]
+            properties:
+              items:
+                type: array
+                minItems: 1
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [sku, limits]
+                  properties:
+                    sku: {type: string, minLength: 1}
+                    limits:
+                      type: object
+                      required: [counts]
+                      properties:
+                        counts:
+                          type: array
+                          items: {type: integer, format: int32, minimum: 1}
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }
+  /wire/deepObjectqueryExplodedObject:
+    get:
+      operationId: ReadDeepObjectqueryExplodedObject
+      parameters: [{ $ref: './store.openapi.yaml#/components/parameters/deepObjectqueryExplodedObject' }]
+      responses:
+        '200': { $ref: './catalog/responses.yaml#/wire' }

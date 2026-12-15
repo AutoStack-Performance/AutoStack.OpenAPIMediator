@@ -1,0 +1,19 @@
+<Project>
+  <Import Project="../Directory.Build.props" />
+  <PropertyGroup>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+    <OpenApiMediatorGenerate Condition="'$(MSBuildProjectName)' == 'Store.Contracts'">Models</OpenApiMediatorGenerate>
+    <OpenApiMediatorGenerate Condition="'$(MSBuildProjectName)' == 'Store.Application'">Commands;Queries</OpenApiMediatorGenerate>
+    <OpenApiMediatorGenerate Condition="'$(MSBuildProjectName)' == 'Store.Api'">Endpoints;StaticOpenApi</OpenApiMediatorGenerate>
+  </PropertyGroup>
+  <ItemGroup Condition="$(MSBuildProjectName.StartsWith('Store.'))">
+    <OpenApiMediatorReference Include="$(MSBuildThisFileDirectory)contracts/catalog/**/*.yaml;$(MSBuildThisFileDirectory)contracts/catalog/**/*.json" />
+    <OpenApiMediatorDocument Include="$(MSBuildThisFileDirectory)contracts/catalog.openapi.yaml" Name="Catalog" Namespace="Store.Catalog" />
+    <OpenApiMediatorDocument Include="$(MSBuildThisFileDirectory)contracts/store.openapi.yaml" Name="Store" Namespace="Store" />
+    <OpenApiMediatorDocument Include="$(MSBuildThisFileDirectory)contracts/store32.openapi.yaml" Name="Exchange" Namespace="Store.Exchange" />
+    <OpenApiMediatorDocument Include="$(MSBuildThisFileDirectory)contracts/warehouse.openapi.json" Name="Warehouse" Namespace="Store.Warehouse" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OamPackageVersion)' != ''">
+    <PackageReference Include="AutoStack.OpenAPIMediator" VersionOverride="$(OamPackageVersion)" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

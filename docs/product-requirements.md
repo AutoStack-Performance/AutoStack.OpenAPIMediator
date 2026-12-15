@@ -2,7 +2,7 @@
 
 **Version 1.0 target · Approved direction · December 14, 2026**
 
-This document describes the intended product. The [delivery milestones](#delivery-milestones) define the evidence required before claiming support. The repository starts with documentation. Package availability, passing tests and production readiness require separate verification.
+This document describes the intended product. The [delivery milestones](#delivery-milestones) define the evidence required before claiming support. The sample demonstrates the development package. Package availability, passing tests and production readiness require separate verification.
 
 ## Product outcome
 
@@ -13,7 +13,7 @@ The audience is .NET library and application developers using ASP.NET Core Minim
 ### How we measure success
 
 - A clean consumer installs a single generator package from a local feed, references the appropriate Mediator packages, configures its document and maps its endpoints. No extra CLI step or checked-in generated implementation is required.
-- An ordinary new operation requires a contract, a handler and any application-specific validation. Generated code binds a message directly where native binding preserves the wire format.
+- An ordinary new operation requires a contract, a handler and any application-specific validation. The generated endpoint binds HTTP parameters and constructs a framework-independent Mediator message.
 - A valid request reaches exactly one typed sender call with request cancellation. Invalid inputs and unauthorized requests reach no handler.
 - Generated source is inspectable, deterministic and incrementally cached. The runtime loads no OpenAPI parser and uses no generator-owned reflection registry.
 - The source contract remains authoritative. HTTP tests check actual behavior, including serialization, headers and authorization. Exporting a byte-identical OpenAPI document is outside scope.
@@ -27,7 +27,7 @@ The package ID, solution and library namespace use `AutoStack.OpenAPIMediator`. 
 | Project | Generated outputs | Consumer supplies |
 |---|---|---|
 | Store.Contracts | `Models` including enums, unions, projections and operation results | Serialization customizations only where compatible |
-| Store.Application | `Commands;Queries` | Contracts reference, ASP.NET Core binding attributes, Mediator.Abstractions, handlers, optional partial members and business validators |
+| Store.Application | `Commands;Queries` | Contracts reference, Mediator.Abstractions, handlers, optional partial members and business validators |
 | Store.Api | `Endpoints` including HTTP helpers, structural validation and registration | References to compiled contracts and handler assemblies, Mediator.SourceGenerator, DI, policies and middleware |
 
 Support a compact layout by combining the first two rows. Also support separate command and query assemblies. In each layout the host's Mediator generator sees compiled message and handler types through references. Do not assume another generator can consume ordinary generated source in its own compilation. Diagnose unsupported arrangements where detectable.
@@ -41,7 +41,7 @@ Example application project configuration for the planned release follows. Repea
 </PropertyGroup>
 <ItemGroup>
   <PackageReference Include="AutoStack.OpenAPIMediator" Version="1.0.0" PrivateAssets="all" />
-  <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  <PackageReference Include="Mediator.Abstractions" Version="3.0.2" />
   <OpenApiMediatorDocument Include="../contracts/store.openapi.yaml"
                            Name="Store" Namespace="Store" RoutePrefix="/api/v1" />
 </ItemGroup>
@@ -61,8 +61,7 @@ paths:
   /orders/{orderId}:
     get:
       operationId: GetOrder
-      x-openapi-mediator:
-        authorization: { policy: Orders.Read }
+      x-roles: [reader, manager]
       parameters:
         - name: orderId
           in: path
@@ -93,29 +92,39 @@ public sealed partial record Order
 }
 
 public sealed partial record GetOrderQuery(
-    [FromRoute(Name = "orderId")] Guid OrderId
+    Guid OrderId
 ) : IQuery<Order>;
 ```
 
-The generated GET binds `[AsParameters] GetOrderQuery query`, injects `[FromServices] ISender sender`, accepts `CancellationToken ct`, requires `Orders.Read` and returns `TypedResults.Ok(await sender.Send(query, ct))` after any structural checks. The consumer implements `IQueryHandler<GetOrderQuery, Order>`.
+The generated GET binds `[FromRoute(Name = "orderId")] Guid boundOrderId`, constructs `new GetOrderQuery(boundOrderId)`, injects `[FromServices] ISender sender`, accepts `CancellationToken ct`, requires `Orders.Read` and dispatches through `await sender.Send(message, ct)` after any structural checks. The consumer implements `IQueryHandler<GetOrderQuery, Order>`.
 
 ## Input and extensions
 
-Support [OpenAPI 3.0.x](https://spec.openapis.org/oas/v3.0.4.html) and [3.1.x](https://spec.openapis.org/oas/v3.1.1.html) in JSON and YAML within the documented subset. Resolve local, same-document references for schemas, parameters, headers, request bodies and responses. Merge path and operation parameters by OpenAPI identity. Resolve named recursive models without infinite expansion. Reject invalid cycles, duplicate mapping keys, external references, unknown versions and unsupported semantic features. Do not fetch documents over the network.
+Support [OpenAPI 3.0.x](https://spec.openapis.org/oas/v3.0.4.html), [3.1.x](https://spec.openapis.org/oas/v3.1.2.html) and [3.2.x](https://spec.openapis.org/oas/v3.2.0.html) in JSON and YAML within the documented subset. Resolve references within one document and across explicitly registered local inputs for schemas, parameters, headers, request bodies and responses. Merge path and operation parameters by OpenAPI identity. Resolve named recursive models without infinite expansion. Reject invalid cycles, duplicate mapping keys, undeclared or remote references, unknown versions and unsupported semantic features. Do not fetch documents over the network.
 
-| `x-openapi-mediator` key | Location | Meaning |
+| Contract option (under `x-openapi-mediator` unless indicated) | Location | Meaning |
 |---|---|---|
 | `routePrefix` | Root | Explicit base path |
 | `name` | Operation or schema | Override generated base name |
 | `kind` | Operation | `command` or `query` |
+| `generate` | Security scheme | False leaves registration to the host |
 | `generate` | Operation | Defaults true. False excludes that operation |
+| `x-roles` (outside `x-openapi-mediator`) | Root or operation | Any listed role on an authenticated user |
 | `authorization.policy` | Root or operation | Named ASP.NET Core policy |
 | `authorization.authenticated` | Root or operation | True selects the default authenticated policy |
 | `authorization.anonymous` | Root or operation | True explicitly permits anonymous access |
 
 Unknown keys in this extension are errors. Ignore unrelated vendor extensions. Interpret extension values as data. Never inject raw C# from contract strings.
 
-Exactly one authorization selector may apply at a given level. Resolve an operation override first, then explicit operation `security: []`, then root authorization, then explicit root anonymous security. Reject contradictions, unresolved protection and attempts to infer a named policy from a security scheme or scope alone. In particular, an operation that declares security cannot silently inherit anonymous access. Generate `RequireAuthorization(policy)`, `RequireAuthorization()` or `AllowAnonymous()`. The consumer configures policy definitions, authentication and resource ownership checks.
+When the endpoint project references `Microsoft.AspNetCore.Authentication.JwtBearer`, generate `Add{Name}Authentication` for JWT-capable schemes used by enabled operations. Require one named `Action<JwtBearerOptions>` parameter per distinct scheme, sorted by ordinal scheme name. Include OAuth2, OpenID Connect and HTTP bearer with JWT or unspecified format. Leave aliases and custom handlers to the host. A component security scheme with `x-openapi-mediator: { generate: false }` skips registration only. Keep the corresponding endpoint authorization checks. Apply claim defaults before invoking the callbacks and preserve host default scheme selection.
+
+Application tokens are disabled by default. `Add{Name}Authorization` can enable them per document for OAuth2 and OpenID Connect. Only an explicit application identity with no recognized scope claim and a matching nonempty `x-roles` requirement may substitute a role for delegated scopes. A delegated identity must satisfy all declared scopes and any required role on the same authenticated identity. Reject ambiguous or unknown identity types. Preserve independent authentication requirements, additional policies and anonymous alternatives.
+
+Generate ASP.NET Core authorization from effective OpenAPI security requirements. Use component keys as authentication scheme names. An operation security list replaces the document list. An empty list permits anonymous access and an empty requirement permits anonymous fallback. Try nonempty alternatives in document order. All schemes in a single alternative must succeed. Require every OAuth 2.0 or OpenID Connect scope on an authenticated identity of its own scheme. Require declared roles for other schemes. Never pool scopes from unrelated schemes.
+
+Set `x-roles` directly on the document or operation. `x-roles: [writer, manager]` requires an authenticated user with either role. Names are case-sensitive. An operation-level `x-roles` replaces the document-level `x-roles`. OAuth2 and OpenID Connect always keep their required scopes. For HTTP, API key and mutual TLS schemes, `x-roles` replaces each nonempty native role list. Each such scheme must supply one of the replacement roles itself. `x-roles: []` clears those role checks. Omitting `x-roles` preserves the native requirement for all listed roles. Use `x-roles: []` to clear inherited roles while retaining authentication and any required scopes. Use operation `security: []` for anonymous access. With multiple security alternatives, the role must belong to an identity in a single successful alternative. Duplicate names are ignored. Reject non-string, blank or whitespace-padded names, control characters and combinations with anonymous access or a named policy at the same level (OAM108).
+
+Allow one authorization selector per level. An operation selector overrides the root selector. A named or default policy adds a requirement to the selected branch. Explicit operation-level anonymous or optional security clears an inherited selector. Reject contradictory selectors and missing protection. The host registers authentication handlers under the declared names and owns credential validation, policy definitions and resource ownership checks. Preserve policy-only documents when the security field is absent.
 
 For `generate: false` exclude the operation's message, validator, endpoint, registration and handler checks. Exclude schemas only reachable from skipped operations. Preserve shared models required by enabled operations. Do not require an opted-out operation to satisfy generator-specific binding or authorization restrictions. The consumer may map it manually.
 
@@ -145,7 +154,7 @@ Unknown string formats retain string data with an informational diagnostic. Diag
 | No | No | Omitted or present non-null value |
 | No | Yes | Omitted or present value including null |
 
-Normalize 3.0 `nullable` and supported 3.1 null alternatives. Use required members, JSON metadata and presence tracking where necessary. Preserve omission independently from explicit null where the contract distinguishes them, including PATCH. Never infer presence from the CLR default. Test false, zero, empty string and empty collections separately.
+Normalize 3.0 `nullable` and supported 3.1 and 3.2 null alternatives. Use required members, JSON metadata and presence tracking where necessary. Preserve omission independently from explicit null where the contract distinguishes them, including PATCH. Never infer presence from the CLR default. Test false, zero, empty string and empty collections separately.
 
 Support nested arrays, typed and free-form dictionaries and recursive models. Honor the default additional-property behavior, enforce `additionalProperties: false` and validate typed extension values alongside named properties. Generate distinct `Input` and `Output` projections only when read-only or write-only members make reuse incompatible. Apply required lists in the correct direction.
 
@@ -153,24 +162,24 @@ Support nested arrays, typed and free-form dictionaries and recursive models. Ho
 
 - For discriminated `oneOf` generate a C# 15 closed partial record parent and sealed partial cases. Preserve explicit and unambiguous implicit mappings. Use System.Text.Json metadata or a targeted converter. Emit the discriminator exactly once. Support any valid property order and reject missing, unknown or conflicting cases. Prove exactly one valid branch.
 - For disjoint discriminator-free alternatives generate a native C# 15 union. Test actual ASP.NET web serializer defaults. Distinguish a numeric token from a numeric string when required. Use an explicit classifier when needed. Use structural object classification only for provably distinct shapes.
-- Flatten compatible `allOf` objects with the intersection of constraints. Reject conflicts or changes to closed-object semantics. Support nullable, literal and disjoint representable `anyOf` alternatives. Reject general overlapping alternatives, unsupported conditional schemas, dynamic references and unevaluated-property rules.
+- Flatten compatible `allOf` objects with the intersection of constraints. Reject conflicts or changes to closed-object semantics. Support nullable, literal and disjoint representable `anyOf` alternatives. Use whole-instance Draft 2020-12 validation for advanced JSON requests including overlapping anyOf, conditions, dependencies, tuples, local dynamic anchors and unevaluated fields.
 - Example targets include `public closed partial record PaymentMethod;` with sealed card and bank cases, and `public union SearchValue(long, string);`. Do not generate inheritance solely from `allOf`.
 
 ## HTTP generation
 
 ### Messages and binding
 
-Infer `IQuery<T>` for GET and `ICommand<T>` for POST, PUT, PATCH and DELETE. Support explicit overrides, including a POST search returning a query. Bind scalar route, query and header parameters with explicit original names. Support optional parameters, declared defaults, repeated form-style query arrays, supported simple header arrays and one required or optional JSON body.
+Infer `IQuery<T>` for GET, HEAD and OPTIONS and `ICommand<T>` for POST, PUT, PATCH and DELETE. Support explicit overrides, including a POST search returning a query. Bind scalar route, query and header parameters with explicit original names. Support optional parameters, declared defaults, repeated form-style query arrays, supported simple header arrays and one required or optional JSON body.
 
 ```csharp
 public sealed partial record ChangeOrderStatusCommand(
-    [FromRoute(Name = "orderId")] Guid OrderId,
-    [FromHeader(Name = "If-Match")] string IfMatch,
-    [FromBody] ChangeOrderStatusRequest Input
+    Guid OrderId,
+    string IfMatch,
+    ChangeOrderStatusRequest Input
 ) : ICommand<ChangeOrderStatusResult>;
 ```
 
-Use native `[AsParameters]` with one complex `[FromBody]` member. Instantiate parameterless messages directly. For supported formats that native binding would misinterpret, emit a narrow typed adapter that constructs the message. Diagnose unsupported parameter serialization such as deepObject, complex exploded parameters, matrix styles and cookie binding.
+Generate `[FromRoute]`, `[FromQuery]`, `[FromHeader]` and at most one `[FromBody]` on endpoint method parameters. Preserve wire names and descriptions there. Convert enum tokens, apply defaults and handle absent optional arrays before explicitly constructing the typed command or query. Construct parameterless messages directly. Keep command and query projects free of ASP.NET Core references and binding attributes. Generate style-aware endpoint readers for deepObject, exploded objects, matrix, label, cookie and delimited parameters.
 
 A consumer may extend a generated query in the same assembly and namespace.
 
@@ -181,7 +190,7 @@ public sealed partial record GetOrderQuery : ILiveQuery
 }
 ```
 
-The consumer owns the entire interface, URI and event mapping. Generate no realtime members. Verify read-only computed members and explicit interface implementations do not change binding. Diagnose extra constructors or conflicting members that would alter the HTTP signature.
+The consumer owns the entire interface, URI and event mapping. Generate no realtime members. Verify read-only computed members and explicit interface implementations do not change binding. Allow additional constructors that do not conflict with the generated constructor. Diagnose conflicting partial members.
 
 ### Request pipeline
 
@@ -214,21 +223,27 @@ Emit error metadata for JSON models, problem details, empty, referenced and defa
 
 | Project suffix under `src/AutoStack.OpenAPIMediator.*` | Responsibility |
 |---|---|
-| Core | Compiler-independent reading, references, naming, normalization, immutable semantic definitions and source locations |
+| Core | Microsoft.OpenApi reader setup, operation navigation and effective parameter lookup |
 | Generator | Roslyn `IIncrementalGenerator`, MSBuild input, C# emission and contract diagnostics |
 | Analyzers | Completed-compilation `DiagnosticAnalyzer` checks for handlers, dependencies and partial declarations |
 | Package | NuGet analyzer assets, compiler-only dependencies, MSBuild props and targets |
 
-Start with Microsoft.OpenApi and a compatible YAML reader. If the analyzer host cannot load that reader, normalize YAML with YamlDotNet before using the JSON reader. Confirm compatibility in the first vertical slice and lock the chosen versions. Bound parser recursion and alias expansion, escape source literals and documentation, honor cancellation, avoid mutable global caches and keep all contract reads within registered inputs.
+Use Microsoft.OpenApi and Microsoft.OpenApi.YamlReader directly for both formats and supported specification versions. Disable external loading. Keep the compiler host compatible and package compiler dependencies separately. Escape literals and documentation, honor cancellation and keep contract reads within registered inputs.
+
+### Emitter organization
+
+Inside Generator, group only the emitters by feature under `Emitters/<Feature>/`. Header parameter, result and response emitters live together in `Emitters/Headers/` even when they participate in different pipelines. Keep reader setup and navigation in Core, and completed-compilation analysis in Analyzers.
+
+Keep explicit per-artifact execution order in `Pipeline/`. Stateless emitters accept native OpenAPI input or a focused context referencing it, plus an immutable Roslyn context. They return the updated context. Use `Contexts/` for typed artifact state, `Finalizers/` for assembling final syntax in runtime execution order, and `Syntax/` for shared Roslyn helpers.
 
 ### Incremental behavior
 
-1. Discover document text and metadata, parse per document, resolve local references and normalize into immutable definitions for schemas, parameters, validation, operations, authorization, results and headers.
-2. Give nested collections structural equality. Keep source locations independent from semantic equality so a whitespace edit can update diagnostic positions without invalidating emitted types.
+1. Discover document text and metadata and read each document once per changed input. Treat the resulting Microsoft.OpenApi graph as read-only during emission. Keep standard schema interpretation and reference resolution in the library.
+2. Start with document-level invalidation. Measure it before introducing targeted, structurally equatable inputs for expensive artifacts. Never depend on mutable OpenAPI object identity for semantic equality or duplicate the entire OpenAPI graph.
 3. Split outputs by type and operation. Include the actual referenced schema facts each output depends on. Aggregate only where necessary for registration and collision checks.
 4. Emit one stable, document-qualified `.g.cs` hint name per logical unit. Use an auto-generated header, nullable context, stable ordering, escaped XML docs and identifiers, and qualified symbols. Exclude timestamps and machine paths. Support standard `EmitCompilerGeneratedFiles` inspection.
 
-Track Roslyn steps across repeat builds. An unrelated C# edit or formatting-only document change should leave semantic outputs unchanged. A policy edit affects its endpoint. A property edit affects dependent models and validators. A removed operation leaves no obsolete source. Changes to one document should leave unrelated outputs cached.
+Track Roslyn steps across repeat builds. The eventual optimization target is reuse of unaffected artifacts after a policy, property or formatting change. A removed operation must leave no obsolete source. Changes to one document should leave unrelated documents cached.
 
 ### Diagnostics
 
@@ -248,13 +263,13 @@ Assign stable OAM identifiers. Report the document or symbol, closest source spa
 | OAM208–210 | Incompatible nullability, unknown string format, unsupported JSON Schema keyword |
 | OAM300–302 | Missing Mediator, missing ASP.NET Core reference, incompatible framework or language |
 | OAM303–306 | Missing command handler, missing query handler, multiple matches, wrong response type |
-| OAM307–310 | Conflicting partial declaration, unsupported assembly layout, missing contract type, changed binding |
+| OAM307–309 | Conflicting partial declaration, unsupported assembly layout, missing contract type |
 
 Use exact constructed Mediator symbols for handler checks in the host. Account for inherited interfaces, partial types and separate assemblies. Avoid unrelated framework scans. A missing query handler should identify the expected interface, for example `IQueryHandler<GetOrderQuery, Order>`.
 
 ### Distribution and compatibility
 
-Ship one package containing generator, analyzer, core and required compiler dependencies under `analyzers/dotnet/cs` plus MSBuild assets under `build`. Exclude host-provided Roslyn assemblies and application runtime parser references. Include package documentation and the selected license. MIT is proposed, pending confirmation before release.
+Ship one package containing generator, analyzer, core and required compiler dependencies under `analyzers/dotnet/cs` plus MSBuild assets under `build`. Exclude host-provided Roslyn assemblies and application runtime parser references. Include package documentation and the selected license. Distribute under MIT. Keep release packages local until publication is authorized.
 
 Use semantic versioning. Generated names, namespaces, constructors, message interfaces, binding and serialization behavior, registration methods, diagnostics, configuration and extensions are public compatibility surfaces. Document breaking changes and plan major releases for intentional incompatibilities.
 
@@ -265,7 +280,7 @@ Work through the following checkpoints. Mark completion only against verified ev
 | # | Deliverable | Exit evidence |
 |---|---|---|
 | 1 | Solution, central versions, compiler packaging and a narrow vertical slice | A clean local-feed consumer executes generated GET and POST through real Mediator. Demonstrate partial binding, a discriminated hierarchy, a native union and compiler dependency loading. |
-| 2 | Parsing and normalization | Equivalent 3.0 and 3.1 YAML and JSON fixtures yield equivalent definitions. Invalid references and configuration report useful locations. |
+| 2 | Native document reading and navigation | Equivalent 3.0, 3.1 and 3.2 YAML and JSON fixtures expose the expected schema facts. Path and operation parameters merge correctly. Reader diagnostics are available to the generator. |
 | 3 | Models and serialization | Compile and round-trip models, projections, enum values, recursive structures, presence cases, additional properties and supported composition. |
 | 4 | Commands and queries | Compile inferred and overridden messages, all supported bindings, defaults, parameterless cases, typed returns and partial extensions. |
 | 5 | Endpoints | Exercise registration, authorization, binding, cancellation, response headers, status variants and opt-outs over HTTP. |
@@ -274,6 +289,22 @@ Work through the following checkpoints. Mark completion only against verified ev
 | 8 | Release readiness | Build the package on Windows and Linux. Install into clean consumers, verify runtime isolation, complete docs and license review, and retain CI artifacts. |
 
 ## Acceptance and verification
+
+Maintain a [3.2 field and HTTP index](openapi-32-coverage.md) alongside the original sample. Compile QUERY and custom methods, whole-query and cookie bindings, fallback discriminators, reusable content, form data, positional and nested multipart, XML node kinds, sequential JSON and SSE. Keep transport binding in the endpoint. Validate bounded uploads before dispatch. Send response streams through Mediator with per-item flushing and request cancellation. Preserve server, tag, example, device flow and response metadata. Host code remains responsible for authenticating requests.
+
+Maintain a [field-by-field Store index](openapi-31-coverage.md) for OpenAPI 3.1. Include fixed fields, patterned entries, the base vocabulary, JSON Schema 2020-12 keywords and serialization variants. Keep mutually exclusive alternatives in a companion contract. For each example identify HTTP behavior, generated metadata, compiler diagnostics or independent contract validation. A document-level check alone cannot establish support for a runtime feature.
+
+Use separate HTTP cases for valid inputs, invalid inputs, omission, nulls, limits and mixed bindings where applicable. Verify HEAD and OPTIONS explicitly. Check generated metadata against the running host and prove an excluded operation creates no generated route. Exercise the same HTTP suite against an installed package in each supported assembly layout. Require the independently derived field list and links to remain current in CI.
+
+### Native AOT
+
+Store.Api must publish with Native AOT enabled. Use Roslyn pre-compilation output to expose endpoint mappings to the Request Delegate Generator and serialization roots to System.Text.Json. Generate a typed metadata context and registration method per endpoint document. Keep JWT registration conditional on host references. Preserve the supported protocol surface under trimming without reflection fallbacks or suppressing trim and dynamic-code warnings. Exercise the published executable over loopback with dispatch checks, including the security and TLS matrix. Keep managed tests for compiler output, native framework metadata and direct delegate behavior.
+
+### Advanced feature acceptance
+
+Use the [advanced contract guide](advanced.md) for supported shapes. Generate opt-in API key, Basic and mutual TLS readers with host validators. Preserve inherited role requirements and expose effective security metadata. Generate managed ASP.NET Core operation and document transformers only when the OpenApi output is enabled. Verify the [export](store-export.md) against the source contracts. Require explicit receiving routes for webhooks and trusted client destinations for callbacks. Allow opt-in incremental uploads with per-record validation and cancellation. Keep buffered uploads atomic by default.
+
+Support typed projections for overlapping alternatives and tuples, declared cross-file dynamic schema resources, host-registered custom vocabularies, nested deepObject fields and the format catalog. Keep raw binary streams and multipart file contracts independent of ASP.NET Core. Allow successful sequence and ordinary results on the same operation with typed headers. Accept multiple body formats, status ranges and response media ranges. Support concurrent incremental upload and response through Mediator streams, with a 400 before response commitment or a terminated transfer on a late malformed record. Generate opt-in static OpenAPI documents that work under Native AOT. Exercise the Store handlers and verify successful and rejected payloads as well as generated document coverage.
 
 ### Store sample
 
@@ -286,7 +317,7 @@ Use independent Store contracts and in-memory data. Demonstrate the following in
 | PATCH /orders/{orderId}/status and DELETE /orders/{orderId} | If-Match, omission versus null and empty 204 |
 | POST /orders/search and GET /summary | Query override and parameterless message |
 | POST /payments and POST /submissions | Polymorphic input and multiple success outcomes |
-| GET /health-information and GET /exports/{id} | Explicit anonymous access and manually mapped opt-out |
+| GET /health-information and GET /exports/{id} | Explicit anonymous access and generated binary download |
 
 ### Evidence required for v1
 
@@ -300,6 +331,6 @@ Use independent Store contracts and in-memory data. Demonstrate the following in
 
 ## Boundaries
 
-Version 1 excludes application integration or upgrades, alternative dispatchers including MediatR, direct TypeSpec generation, a standalone CLI, Swagger 2.0, external references, full JSON Schema evaluation, multipart uploads, binary streaming, server-sent events and WebSockets. Use explicit opt-outs for specialized HTTP operations. Native AOT, Request Delegate Generator interoperability and same-compilation Mediator discovery require separate proof before any support claim.
+Version 1 excludes application integration or upgrades, alternative dispatchers including MediatR, direct TypeSpec generation, a standalone CLI, Swagger 2.0, undeclared or remote references, unregistered required vocabularies and WebSockets. Use explicit opt-outs for specialized HTTP operations. Same-compilation Mediator discovery requires separate proof before any support claim.
 
 Consumers own persistence, business validators and handlers, authorization policy definitions, exception middleware, realtime infrastructure and deployment. Never generate handler bodies or register endpoints through runtime discovery. Public package publication is separate from implementing or documenting the library.

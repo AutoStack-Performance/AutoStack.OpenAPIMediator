@@ -1,0 +1,19 @@
+<Project>
+  <ItemGroup Condition="'$(OamPackageVersion)' == ''">
+    <ProjectReference Include="../../src/AutoStack.OpenAPIMediator.Generator/AutoStack.OpenAPIMediator.Generator.csproj;../../src/AutoStack.OpenAPIMediator.Analyzers/AutoStack.OpenAPIMediator.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+  <Import Project="../src/AutoStack.OpenAPIMediator.Package/CompilerAssets.targets" Condition="'$(OamPackageVersion)' == ''" />
+  <Import Project="../src/AutoStack.OpenAPIMediator.Package/build/AutoStack.OpenAPIMediator.targets" Condition="'$(OamPackageVersion)' == ''" />
+  <Target Name="LoadOamFromSource" BeforeTargets="ResolveAnalyzersDesignTime;CoreCompile" DependsOnTargets="CollectCompilerAssets" Condition="'$(OamPackageVersion)' == ''">
+    <ItemGroup>
+      <!-- ProjectReference supplies both entry points. Include only their compiler dependencies here. -->
+      <Analyzer Include="@(OamCompilerAsset)"
+                Condition="'%(OamCompilerAsset.Filename)' != 'AutoStack.OpenAPIMediator.Generator' and '%(OamCompilerAsset.Filename)' != 'AutoStack.OpenAPIMediator.Analyzers'" />
+    </ItemGroup>
+  </Target>
+  <!-- Link the last build's output for inspection without compiling it a second time. -->
+  <ItemGroup Condition="'$(EmitCompilerGeneratedFiles)' == 'true'">
+    <None Include="$(IntermediateOutputPath)generated/AutoStack.OpenAPIMediator.Generator/**/*.g.cs"
+          Link="Generated/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

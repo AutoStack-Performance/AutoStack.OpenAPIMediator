@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "required": ["sku"],
+  "properties": {
+    "sku": { "type": "string", "minLength": 2 },
+    "children": { "type": "array", "items": { "$ref": "#" } }
+  }
+}

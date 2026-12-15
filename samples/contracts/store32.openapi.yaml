@@ -1,0 +1,930 @@
+openapi: 3.2.0
+$self: https://example.org/contracts/store32.openapi.yaml
+info:
+  title: Store exchange
+  version: '1.0'
+  summary: OpenAPI 3.2 wire examples
+jsonSchemaDialect: https://spec.openapis.org/oas/3.2/dialect/base
+servers:
+  - name: Local
+    url: /api/exchange
+tags:
+  - { name: Exchange, summary: Store exchange, kind: nav }
+  - { name: Catalog, summary: Product catalog, kind: nav, parent: Exchange }
+  - { name: Live, summary: Realtime, kind: badge }
+  - { name: Internal, summary: Warehouse staff, kind: audience }
+security: [{ Role: [] }]
+# Signed JWT cases for the opt-in application-token mode.
+x-application-token-cases:
+  - { path: write, claims: { idtyp: app, roles: writer }, status: 204 }
+  - { path: write, claims: { idtyp: app, roles: [reader, manager] }, status: 204 }
+  - { path: write, claims: { idtyp: app, roles: Writer }, status: 403 }
+  - { path: write, claims: { idtyp: app, roles: reader }, status: 403 }
+  - { path: write, claims: { idtyp: app }, status: 403 }
+  - { path: write, claims: { idtyp: app, roles: writer, scp: "" }, status: 403 }
+  - { path: write, claims: { idtyp: app, roles: writer, scp: inventory }, status: 403 }
+  - { path: write, claims: { idtyp: app, roles: writer, scope: inventory }, status: 403 }
+  - { path: write, claims: { idtyp: app, roles: writer, "http://schemas.microsoft.com/identity/claims/scope": inventory }, status: 403 }
+  - { path: write, claims: { idtyp: [app, app], roles: writer }, status: 403 }
+  - { path: write, claims: { idtyp: [user, app], roles: writer, scp: inventory }, status: 403 }
+  - { path: write, claims: { idtyp: device, roles: writer, scp: inventory }, status: 403 }
+  - { path: write, claims: { idtyp: user, roles: writer, scp: "export inventory" }, status: 204 }
+  - { path: write, claims: { idtyp: user, roles: writer }, status: 403 }
+  - { path: write, claims: { roles: writer }, status: 403 }
+  - { path: write, claims: { roles: writer, scp: inventory }, status: 204 }
+  - { path: write, claims: { roles: writer, scp: Inventory }, status: 403 }
+  - { path: write, claims: { roles: writer, scp: [inventory, export] }, status: 403 }
+  - { path: write, claims: { roles: writer, scp: inventory, scope: inventory }, status: 403 }
+  - { path: write, claims: { scp: inventory }, status: 403 }
+  - { path: inventory, claims: { idtyp: app, roles: writer }, status: 403 }
+  - { path: no-scope, claims: { idtyp: app, roles: writer }, status: 403 }
+  - { path: directory, issuer: Directory, claims: { idtyp: app, roles: writer }, status: 204 }
+  - { path: directory, issuer: Directory, claims: { idtyp: user, roles: manager, scope: profile }, status: 204 }
+  - { path: directory, issuer: Directory, claims: { idtyp: app, roles: writer, scope: profile }, status: 403 }
+  - { path: combined, claims: { idtyp: app, roles: writer }, status: 403 }
+  - { path: combined, role: writer, claims: { idtyp: app, roles: writer }, status: 204 }
+  - { path: combined, role: writer, claims: { idtyp: app, roles: reader }, status: 403 }
+  - { path: combined, role: writer, claims: { idtyp: user, scp: inventory }, status: 403 }
+  - { path: role-alternatives, role: reader, claims: { idtyp: app, roles: writer }, status: 204 }
+  - { path: write, issuer: Unknown, claims: { idtyp: app, roles: writer }, status: 401 }
+# These variants compile in isolation. Invalid declarations never register a live endpoint.
+x-invalid-security-cases:
+  roles-scalar: { x-roles: writer, expected: OAM108 }
+  roles-number: { x-roles: [1], expected: OAM108 }
+  roles-object: { x-roles: { name: writer }, expected: OAM108 }
+  roles-empty-name: { x-roles: [''], expected: OAM108 }
+  roles-whitespace: { x-roles: [' writer'], expected: OAM108 }
+  roles-null-item: { x-roles: [writer, null], expected: OAM108 }
+  roles-anonymous: { x-roles: [writer], security: [], expected: OAM108 }
+  roles-optional: { x-roles: [writer], security: [{}, { Role: [] }], expected: OAM108 }
+  roles-policy: { x-roles: [writer], authorization: { policy: Shop.Write }, expected: OAM108 }
+  roles-public: { x-roles: [writer], authorization: { anonymous: true }, expected: OAM108 }
+  missing-decision: { expected: OAM107 }
+  unknown-scheme: { security: [{ Missing: [] }], expected: OAM003 }
+  anonymous-conflict: { security: [{ Role: [] }], authorization: { anonymous: true }, expected: OAM108 }
+  public-conflict: { security: [], authorization: { authenticated: true }, expected: OAM108 }
+  optional-conflict: { security: [{}, { Shop: [inventory] }], authorization: { policy: Orders.Write }, expected: OAM108 }
+  empty-scope: { security: [{ Shop: [''] }], expected: OAM108 }
+  joined-scopes: { security: [{ Shop: ['inventory export'] }], expected: OAM108 }
+  blank-role: { security: [{ Role: [' '] }], expected: OAM108 }
+  ambiguous-selector: { authorization: { anonymous: true, authenticated: true }, expected: OAM108 }
+  invalid-policy: { authorization: { policy: '' }, expected: OAM108 }
+  inherited-conflict: { root: { security: [{ Role: [] }] }, authorization: { anonymous: true }, expected: OAM108 }
+  optional-root: { root: { security: [{}, { Shop: [] }], authorization: { authenticated: true } }, expected: OAM108 }
+paths:
+  /catalog:
+    query:
+      operationId: SearchCatalog
+      tags: [Catalog]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            $ref: '#/components/mediaTypes/FilterJson'
+      responses:
+        '200':
+          summary: Matching filters
+          description: Echo the validated filter
+          content:
+            application/json:
+              $ref: '#/components/mediaTypes/FilterJson'
+    additionalOperations:
+      REPORT:
+        operationId: ReportCatalog
+        tags: [Catalog, Internal]
+        x-openapi-mediator: { kind: query }
+        responses:
+          '200':
+            description: Current count
+            content:
+              application/json: { schema: { type: integer, format: int32 } }
+      PURGE:
+        operationId: PurgeCatalog
+        x-roles: [writer]
+        responses:
+          '204': { description: Purged }
+  /selection:
+    get:
+      operationId: ReadSelection
+      parameters:
+        - name: filter
+          in: querystring
+          required: true
+          content:
+            application/x-www-form-urlencoded:
+              schema: { $ref: '#/components/schemas/Filter' }
+              examples:
+                multiple: { $ref: '#/components/examples/Multiple' }
+      responses:
+        '200':
+          description: Query parameters
+          content:
+            application/json: { $ref: '#/components/mediaTypes/FilterJson' }
+  /preferences:
+    get:
+      operationId: ReadPreference
+      parameters:
+        - { name: store-theme, in: cookie, style: cookie, required: true, schema: { type: string, enum: [light, dark] } }
+        - { name: page, in: cookie, style: cookie, schema: { type: integer, format: int32, minimum: 1, default: 1 } }
+      responses:
+        '200':
+          description: Theme and page
+          content:
+            application/json: { schema: { type: string } }
+  /notices:
+    post:
+      operationId: EchoNotice
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/Notice' } }
+      responses:
+        '200':
+          description: Selected notification
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Notice' } }
+  /events:
+    get:
+      operationId: WatchCatalog
+      tags: [Live]
+      parameters:
+        - { name: count, in: query, schema: { type: integer, format: int32, minimum: 0, maximum: 5, default: 2 } }
+      responses:
+        '200':
+          description: Catalog events
+          content:
+            text/event-stream:
+              itemSchema: { $ref: '#/components/schemas/CatalogEvent' }
+  /delivery:
+    get:
+      operationId: GetDelivery
+      parameters:
+        - { name: mode, in: query, required: true, schema: { type: integer, format: int32, minimum: 0, maximum: 3 } }
+      responses:
+        '200':
+          description: A single entry or a sequence
+          headers:
+            X-Version: { required: true, schema: { type: integer, format: int32 } }
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Entry' } }
+            application/x-ndjson: { itemSchema: { $ref: '#/components/schemas/Entry' } }
+            application/json-seq: { itemSchema: { $ref: '#/components/schemas/Entry' } }
+            text/event-stream: { itemSchema: { $ref: '#/components/schemas/CatalogEvent' } }
+        '204':
+          description: No entries
+  /lines:
+    get:
+      operationId: ReadCatalogLines
+      responses:
+        '200':
+          description: Catalog entries
+          content:
+            application/jsonl: { itemSchema: { $ref: '#/components/schemas/Entry' } }
+            application/x-ndjson: { itemSchema: { $ref: '#/components/schemas/Entry' } }
+            application/json-seq: { itemSchema: { $ref: '#/components/schemas/Entry' } }
+            application/vnd.store+json-seq: { itemSchema: { $ref: '#/components/schemas/Entry' } }
+  /ticket:
+    post:
+      operationId: EchoTicket
+      requestBody:
+        required: true
+        content:
+          application/xml: { schema: { $ref: '#/components/schemas/Ticket' } }
+      responses:
+        '200':
+          description: XML round trip
+          content:
+            application/xml: { schema: { $ref: '#/components/schemas/Ticket' } }
+  /form:
+    post:
+      operationId: SubmitFilters
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: '#/components/schemas/Filter' }
+            encoding:
+              tags: { style: form, explode: true }
+      responses:
+        '200':
+          description: Parsed form
+          content:
+            application/json: { $ref: '#/components/mediaTypes/FilterJson' }
+  /parts:
+    post:
+      operationId: ReadParts
+      requestBody:
+        required: true
+        content:
+          multipart/mixed:
+            schema: { type: array, minItems: 1, maxItems: 3, items: { type: string, minLength: 1 } }
+            itemSchema: { type: string, minLength: 1 }
+            prefixEncoding:
+              - contentType: text/plain
+                headers:
+                  X-Origin: { required: true, schema: { type: string } }
+            itemEncoding: { contentType: application/json }
+      responses:
+        '200':
+          description: Parts in original order
+          content:
+            application/json: { schema: { type: array, items: { type: string } } }
+  /parcel:
+    post:
+      operationId: ReadParcel
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/Parcel' }
+            encoding:
+              document: { contentType: application/octet-stream }
+              recipient:
+                contentType: multipart/form-data
+                encoding:
+                  name: { contentType: text/plain }
+                  code: { contentType: application/json }
+              labels:
+                contentType: multipart/mixed
+                prefixEncoding:
+                  - { contentType: text/plain }
+                itemEncoding: { contentType: application/json }
+      responses:
+        '200':
+          description: Parsed parcel
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Parcel' } }
+  /selection-json:
+    get:
+      operationId: ReadJsonSelection
+      parameters:
+        - name: filter
+          in: querystring
+          required: true
+          content:
+            application/json: { $ref: '#/components/mediaTypes/FilterJson' }
+      responses:
+        '200':
+          description: Decoded JSON
+          content:
+            application/json: { $ref: '#/components/mediaTypes/FilterJson' }
+  /cookies/{key}:
+    get:
+      operationId: ReadCookies
+      parameters:
+        - { name: key, in: path, required: true, allowReserved: true, schema: { type: string } }
+        - name: settings
+          in: cookie
+          style: cookie
+          explode: true
+          required: true
+          schema: { $ref: '#/components/schemas/Settings' }
+        - { name: labels, in: cookie, style: cookie, schema: { type: array, items: { type: string }, maxItems: 3 } }
+        - { name: decoded, in: cookie, style: form, allowReserved: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Cookie values
+          content:
+            application/json: { schema: { type: array, items: { type: string } } }
+  /compact:
+    get:
+      operationId: ReadCompact
+      parameters:
+        - { name: settings, in: cookie, required: true, style: cookie, explode: false, schema: { $ref: '#/components/schemas/Settings' } }
+        - { name: labels, in: cookie, style: cookie, explode: false, schema: { type: array, items: { type: string } } }
+      responses:
+        '200':
+          description: Compact values
+          content:
+            application/json: { schema: { type: array, items: { type: string } } }
+  /trace:
+    trace:
+      operationId: TraceCatalog
+      responses:
+        '204': { description: Traced }
+  /entries:
+    post:
+      operationId: StreamEntries
+      requestBody:
+        required: true
+        content:
+          application/jsonl: { itemSchema: { $ref: '#/components/schemas/Entry' } }
+          application/x-ndjson: { itemSchema: { $ref: '#/components/schemas/Entry' } }
+          application/json-seq: { itemSchema: { $ref: '#/components/schemas/Entry' } }
+          application/vnd.store+json-seq: { itemSchema: { $ref: '#/components/schemas/Entry' } }
+      responses:
+        '200':
+          description: Accepted entries
+          content:
+            application/jsonl: { itemSchema: { $ref: '#/components/schemas/Entry' } }
+  /relay:
+    post:
+      operationId: RelayEntries
+      x-openapi-mediator: {upload: stream}
+      requestBody:
+        required: true
+        content:
+          application/x-ndjson: {itemSchema: {$ref: '#/components/schemas/Entry'}}
+      responses:
+        '200':
+          description: Entries as they arrive
+          content:
+            application/jsonl: {itemSchema: {$ref: '#/components/schemas/Entry'}}
+            application/json-seq: {itemSchema: {$ref: '#/components/schemas/Entry'}}
+  /ingest:
+    post:
+      operationId: CountEntries
+      x-openapi-mediator: {upload: stream}
+      requestBody:
+        required: true
+        content:
+          application/jsonl: {itemSchema: {$ref: '#/components/schemas/Entry'}}
+          application/x-ndjson: {itemSchema: {$ref: '#/components/schemas/Entry'}}
+          application/json-seq: {itemSchema: {$ref: '#/components/schemas/Entry'}}
+          application/vnd.store+json-seq: {itemSchema: {$ref: '#/components/schemas/Entry'}}
+          text/event-stream: {itemSchema: {$ref: '#/components/schemas/CatalogEvent'}}
+      responses:
+        '200':
+          description: Count of accepted entries
+          content:
+            application/json: {schema: {type: integer}}
+  /ingest-events:
+    post:
+      operationId: CountEvents
+      x-openapi-mediator: {upload: stream}
+      requestBody:
+        required: true
+        content:
+          text/event-stream: {itemSchema: {$ref: '#/components/schemas/CatalogEvent'}}
+      responses:
+        '200':
+          description: Count of accepted events
+          content:
+            application/json: {schema: {type: integer}}
+  /event-batch:
+    post:
+      operationId: ReceiveEvents
+      requestBody:
+        required: true
+        content:
+          text/event-stream:
+            schema: { type: array, minItems: 1, maxItems: 3 }
+            itemSchema: { $ref: '#/components/schemas/CatalogEvent' }
+      responses:
+        '200':
+          description: Parsed events
+          content:
+            application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CatalogEvent' } } }
+  /numbers:
+    post:
+      operationId: ReceiveNumbers
+      requestBody:
+        required: true
+        content:
+          application/jsonl:
+            schema: { type: array, minItems: 1, maxItems: 4, items: { type: integer, format: int32, minimum: 1 } }
+            itemSchema: { type: integer, format: int32, maximum: 10 }
+      responses:
+        '200':
+          description: Parsed numbers
+          content:
+            application/json: { schema: { type: array, items: { type: integer, format: int32 } } }
+  /search-path:
+    get:
+      operationId: ReadSearchPath
+      parameters:
+        - name: expression
+          in: querystring
+          required: true
+          content:
+            application/jsonpath:
+              schema: { type: string, pattern: '^\$', maxLength: 80 }
+              example: '$.store.books[*]'
+      responses:
+        '200':
+          summary: Preserved expression
+          content:
+            application/json: { schema: { type: string } }
+  /encoded:
+    get:
+      operationId: ReadEncoded
+      parameters:
+        - name: filter
+          in: querystring
+          required: true
+          content:
+            application/x-www-form-urlencoded:
+              schema: { $ref: '#/components/schemas/EncodedFilter' }
+              encoding:
+                tags: { style: pipeDelimited, explode: false }
+                filter: { contentType: application/json }
+      responses:
+        '200':
+          summary: Decoded fields
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/EncodedFilter' } }
+  /manifest:
+    post:
+      operationId: UploadManifest
+      requestBody:
+        required: true
+        content:
+          multipart/related:
+            schema:
+              type: array
+              minItems: 2
+              maxItems: 4
+              prefixItems:
+                - { $ref: '#/components/schemas/Filter' }
+                - { type: integer, format: int32, minimum: 1 }
+              items: { type: string, minLength: 1 }
+            prefixEncoding:
+              - { contentType: application/json }
+              - { contentType: text/plain }
+            itemEncoding: { contentType: text/plain }
+      responses:
+        '200':
+          summary: Parsed manifest
+          content:
+            application/json: { schema: { type: array, items: { type: string } } }
+  /access/inventory:
+    get:
+      x-security-cases:
+        - { role: "writer", status: 401 }
+        - { token: "inventory", status: 204 }
+        - { token: "mapped", status: 204 }
+        - { token: "empty", status: 403 }
+        - { token: "Inventory", status: 403 }
+        - { token: "inventory.read", status: 403 }
+        - { token: "bad-key", status: 401 }
+        - { token: "bad-issuer", status: 401 }
+        - { token: "bad-audience", status: 401 }
+        - { token: "expired", status: 401 }
+        - { status: 401 }
+        - { token: "malformed", status: 401 }
+        - { token: "not-yet", status: 401 }
+        - { token: "inventory,export", status: 403 }
+        - { token: "tab", status: 403 }
+        - { token: "wrong-claim", status: 403 }
+        - { token: "inventory inventory", status: 204 }
+      operationId: ReadInventory
+      security: [{ Shop: [inventory] }]
+      responses:
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+        '403': { description: Insufficient access }
+  /access/export:
+    get:
+      x-security-cases:
+        - { token: "inventory", status: 403 }
+        - { token: "export", status: 403 }
+        - { token: "export   inventory", status: 204 }
+        - { token: "scp", status: 204 }
+        - { token: "split", status: 204 }
+        - { token: "repeated", status: 204 }
+        - { status: 401 }
+        - { token: "inventory exporter", status: 403 }
+        - { token: "inventory Export", status: 403 }
+        - { token: "duplicate", status: 403 }
+      operationId: ExportInventory
+      security: [{ Shop: [inventory, export] }]
+      responses:
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+        '403': { description: Insufficient access }
+  /access/combined:
+    get:
+      x-security-cases:
+        - { status: 401 }
+        - { token: "inventory", status: 403 }
+        - { role: "writer", status: 403 }
+        - { token: "inventory", role: "reader", status: 403 }
+        - { token: "writer", role: "reader", status: 403 }
+        - { token: "empty", role: "writer", status: 403 }
+        - { token: "inventory", role: "writer", status: 204 }
+      operationId: CheckCombined
+      security: [{ Shop: [inventory], Role: [reader] }]
+      x-roles: [writer, manager]
+      responses:
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+        '403': { description: Insufficient access }
+  /access/either:
+    get:
+      x-security-cases:
+        - { token: "inventory", status: 204 }
+        - { role: "writer", subject: "none", status: 204 }
+        - { token: "empty", role: "reader", status: 403 }
+        - { token: "empty", role: "writer", subject: "none", status: 204 }
+        - { token: "inventory", role: "writer", subject: "example", status: 204 }
+        - { status: 401 }
+      operationId: CheckEither
+      security: [{ Shop: [inventory] }, { Role: [writer] }]
+      responses:
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+        '403': { description: Insufficient access }
+  /access/optional:
+    get:
+      x-security-cases:
+        - { subject: "none", status: 204 }
+        - { token: "empty", subject: "none", status: 204 }
+        - { token: "inventory", subject: "example", status: 204 }
+        - { token: "expired", subject: "none", status: 204 }
+        - { role: "writer", subject: "none", status: 204 }
+      operationId: ReadOptional
+      security: [{}, { Shop: [inventory] }]
+      responses:
+        '204': { description: Access granted }
+  /access/public:
+    get:
+      x-security-cases:
+        - { status: 204 }
+        - { token: "malformed", status: 204 }
+      operationId: ReadPublic
+      security: []
+      responses:
+        '204': { description: Access granted }
+  /access/write:
+    get:
+      x-security-cases:
+        - { token: "writer", status: 204 }
+        - { token: "inventory", role: "writer", status: 403 }
+        - { role: "writer", status: 401 }
+        - { token: "role-only", status: 403 }
+        - { status: 401 }
+        - { token: "manager", status: 204 }
+        - { token: "multiple-roles", status: 204 }
+        - { token: "wrong-case", status: 403 }
+        - { token: "partial-role", status: 403 }
+        - { token: "inventory", status: 403 }
+      operationId: ManageInventory
+      security: [{ Shop: [inventory] }]
+      x-roles: [writer, manager]
+      responses:
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+        '403': { description: Insufficient access }
+  /access/role-alternatives:
+    get:
+      operationId: CheckRoleAlternatives
+      security: [{ Shop: [inventory] }, { Role: [reader] }]
+      x-roles: [writer, manager]
+      x-security-cases:
+        - { status: 401 }
+        - { token: "inventory", role: "reader", status: 403 }
+        - { token: "role-only", role: "reader", status: 403 }
+        - { token: "inventory", role: "writer", subject: "none", status: 204 }
+        - { token: "writer", role: "writer", subject: "example", status: 204 }
+        - { token: "manager", role: "reader", subject: "example", status: 204 }
+      responses:
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+        '403': { description: Insufficient access }
+  /access/directory:
+    get:
+      x-roles: [writer, manager]
+      x-security-cases:
+        - { token: "directory", status: 403 }
+        - { token: "directory-writer", status: 204 }
+        - { token: "directory-no-profile", status: 403 }
+        - { token: "wrong-branch", status: 403 }
+        - { status: 401 }
+        - { token: "inventory", status: 401 }
+      operationId: ReadDirectory
+      security: [{ Directory: [profile] }]
+      responses:
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+        '403': { description: Insufficient access }
+  /access/alternatives:
+    get:
+      x-security-cases:
+        - { token: "directory", status: 204 }
+        - { token: "inventory", status: 204 }
+        - { token: "wrong-branch", status: 403 }
+        - { token: "profile", status: 403 }
+        - { status: 401 }
+        - { token: "bad-issuer", status: 401 }
+      operationId: SelectAccount
+      security: [{ Shop: [inventory] }, { Directory: [profile] }]
+      responses:
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+        '403': { description: Insufficient access }
+  /access/keys:
+    get:
+      x-security-cases:
+        - { role: "writer", status: 401 }
+        - { key: "reader", status: 403 }
+        - { session: "writer", status: 403 }
+        - { session: "writer", key: "reader", status: 204 }
+        - { key: "reader", session: "unknown", status: 403 }
+        - { key: "invalid", session: "reader", status: 403 }
+        - { key: "invalid", session: "invalid", status: 401 }
+      operationId: CheckKeys
+      security: [{ ClientKey: [], Session: [] }]
+      responses:
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+        '403': { description: Insufficient access }
+  /access/basic:
+    get:
+      x-security-cases:
+        - { status: 401 }
+        - { basic: "valid", status: 204 }
+        - { basic: "lowercase", status: 204 }
+        - { basic: "wrong", status: 401 }
+        - { basic: "malformed", status: 401 }
+        - { token: "inventory", status: 401 }
+        - { basic: "valid", transport: "http", status: 401 }
+      operationId: CheckBasic
+      security: [{ Legacy: [operator] }]
+      x-roles: [basic, admin]
+      responses:
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+  /access/bearer:
+    get:
+      x-security-cases:
+        - { status: 401 }
+        - { token: "bearer", status: 204 }
+        - { token: "inventory", status: 401 }
+        - { token: "malformed", status: 401 }
+        - { basic: "valid", status: 401 }
+      operationId: CheckBearer
+      security: [{ Bearer: [operator] }]
+      x-roles: []
+      responses:
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+  /access/certificate:
+    get:
+      x-security-cases:
+        - { status: 401 }
+        - { certificate: "registered", status: 204 }
+        - { certificate: "other", status: 401 }
+        - { role: "writer", status: 401 }
+      operationId: CheckCertificate
+      security: [{ Certificate: [operator] }]
+      x-roles: [certificate, admin]
+      responses:
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+  /access/signed-export:
+    get:
+      x-security-cases:
+        - { status: 401 }
+        - { token: "scp", status: 403 }
+        - { certificate: "registered", status: 403 }
+        - { certificate: "other", token: "scp", status: 403 }
+        - { certificate: "registered", token: "inventory", status: 403 }
+        - { certificate: "registered", token: "scp", status: 204 }
+      operationId: CheckSignedExport
+      security: [{ Certificate: [], Shop: [inventory, export] }]
+      responses:
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+        '403': { description: Insufficient access }
+  /access/nested:
+    get:
+      x-security-cases:
+        - { status: 401 }
+        - { token: "inventory", key: "reader", status: 403 }
+        - { role: "writer", session: "writer", status: 403 }
+        - { token: "inventory", role: "writer", subject: "example", status: 204 }
+        - { key: "reader", session: "writer", subject: "none", status: 204 }
+        - { token: "empty", key: "reader", session: "reader", subject: "none", status: 204 }
+        - { token: "inventory", role: "writer", key: "reader", session: "writer", subject: "example", status: 204 }
+      operationId: CheckNested
+      security: [{ Shop: [inventory], Role: [writer] }, { ClientKey: [], Session: [] }]
+      responses:
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+        '403': { description: Insufficient access }
+  /access/no-scope:
+    get:
+      x-security-cases:
+        - { status: 401 }
+        - { token: "empty", status: 204 }
+        - { token: "directory", status: 401 }
+      operationId: CheckNoScope
+      security: [{ Shop: [] }]
+      responses:
+        '403': { description: No application role declared }
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+  /access/anonymous:
+    get:
+      x-security-cases:
+        - { status: 204 }
+        - { token: "malformed", status: 204 }
+      operationId: CheckAnonymous
+      security: [{}]
+      responses:
+        '204': { description: Access granted }
+  /access/policy:
+    get:
+      x-security-cases:
+        - { status: 401 }
+        - { role: "writer", token: "inventory", status: 403 }
+        - { token: "writer", status: 403 }
+        - { token: "writer", role: "reader", status: 204 }
+      operationId: CheckScopedPolicy
+      security: [{ Shop: [inventory], Role: [] }]
+      x-openapi-mediator: { authorization: { policy: Shop.Write } }
+      responses:
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+        '403': { description: Insufficient access }
+  /access/alias:
+    get:
+      x-security-cases:
+        - { status: 401 }
+        - { token: "inventory", status: 204 }
+        - { token: "empty", status: 403 }
+      operationId: CheckAlias
+      security: [{ ShopAlias: [inventory] }]
+      responses:
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+        '403': { description: Insufficient access }
+  /access/inherited:
+    get:
+      x-security-cases:
+        - { status: 401 }
+        - { role: "reader", status: 204 }
+        - { token: "inventory", status: 401 }
+      operationId: CheckInherited
+      responses:
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+  /access/header:
+    get:
+      x-security-cases:
+        - { status: 401 }
+        - { role: "writer", status: 204 }
+        - { role: "reader", status: 403 }
+        - { role: "unknown", status: 401 }
+      operationId: CheckHeader
+      security: [{ Role: [writer] }]
+      responses:
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+        '403': { description: Insufficient access }
+  /access/query:
+    get:
+      x-security-cases:
+        - { status: 401 }
+        - { key: "writer", status: 204 }
+        - { key: "unknown", status: 401 }
+        - { key: "reader&key=writer", status: 401 }
+      operationId: CheckQueryKey
+      security: [{ ClientKey: [] }]
+      responses:
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+  /access/cookie:
+    get:
+      x-security-cases:
+        - { status: 401 }
+        - { session: "reader", status: 204 }
+        - { session: "unknown", status: 401 }
+        - { key: "reader", status: 401 }
+      operationId: CheckSessionKey
+      security: [{ Session: [] }]
+      responses:
+        '204': { description: Access granted }
+        '401': { description: Authentication required }
+components:
+  examples:
+    Multiple:
+      summary: Repeated tags
+      dataValue: { term: red pen, tags: [a, b] }
+      serializedValue: 'term=red+pen&tags=a&tags=b'
+  mediaTypes:
+    FilterJson:
+      schema: { $ref: '#/components/schemas/Filter' }
+      examples:
+        find: { dataValue: { term: pen }, serializedValue: '{"term":"pen"}' }
+  securitySchemes:
+    Role: { type: apiKey, name: X-Store-Role, in: header }
+    ClientKey: { type: apiKey, name: key, in: query }
+    Session: { type: apiKey, name: store-session, in: cookie }
+    Directory: { type: openIdConnect, openIdConnectUrl: 'https://identity.example.org/.well-known/openid-configuration' }
+    ShopAlias: { $ref: '#/components/securitySchemes/Shop' }
+    Bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+    Certificate: { type: mutualTLS }
+    Legacy: { type: http, scheme: basic, deprecated: true }
+    Shop:
+      type: oauth2
+      oauth2MetadataUrl: https://example.org/.well-known/oauth-authorization-server
+      flows:
+        deviceAuthorization:
+          deviceAuthorizationUrl: https://example.org/device
+          tokenUrl: https://example.org/token
+          refreshUrl: https://example.org/refresh
+          scopes: { inventory: Read inventory, export: Export inventory }
+  schemas:
+    EncodedFilter:
+      type: object
+      additionalProperties: false
+      required: [filter, tags]
+      properties:
+        filter: { $ref: '#/components/schemas/Filter' }
+        tags: { type: array, maxItems: 3, items: { type: string, minLength: 1 } }
+    Settings:
+      type: object
+      required: [greeting, code]
+      additionalProperties: false
+      properties:
+        greeting: { type: string, minLength: 1 }
+        code: { type: integer, format: int32, minimum: 0 }
+    Parcel:
+      type: object
+      required: [document, recipient, labels]
+      additionalProperties: false
+      properties:
+        document: { type: string, format: byte }
+        recipient:
+          type: object
+          additionalProperties: false
+          required: [name, code]
+          properties:
+            name: { type: string, minLength: 2 }
+            code: { type: integer, format: int32, minimum: 1 }
+        labels: { type: array, minItems: 1, items: { type: string, minLength: 1 } }
+    Ticket:
+      type: object
+      xml: { name: ticket, nodeType: element, namespace: 'urn:store:ticket', prefix: t }
+      additionalProperties: false
+      required: [number, caption, note, labels]
+      properties:
+        number: { type: integer, format: int32, minimum: 1, xml: { name: id, nodeType: attribute } }
+        caption:
+          type: object
+          additionalProperties: false
+          required: [value]
+          xml: { nodeType: element, name: title }
+          properties:
+            value: { type: string, minLength: 1, xml: { nodeType: text } }
+        note:
+          type: object
+          additionalProperties: false
+          required: [value]
+          properties:
+            value: { type: string, xml: { nodeType: cdata } }
+        labels:
+          type: array
+          xml: { nodeType: none }
+          minItems: 1
+          items: { type: string, minLength: 1, xml: { name: label, nodeType: element } }
+        numbers:
+          type: array
+          xml: { nodeType: element, name: values }
+          items: { type: integer, format: int32, xml: { nodeType: element, name: n } }
+    Filter:
+      type: object
+      additionalProperties: false
+      required: [term]
+      properties:
+        term: { type: string, minLength: 2, maxLength: 24 }
+        tags: { type: array, items: { type: string, minLength: 1 }, maxItems: 3, uniqueItems: true }
+        limit: { type: integer, format: int32, minimum: 1, maximum: 20 }
+    Notice:
+      oneOf:
+        - { $ref: '#/components/schemas/SaleNotice' }
+        - { $ref: '#/components/schemas/GeneralNotice' }
+      discriminator:
+        propertyName: kind
+        mapping:
+          sale: '#/components/schemas/SaleNotice'
+        defaultMapping: '#/components/schemas/GeneralNotice'
+    SaleNotice:
+      type: object
+      required: [kind, price]
+      additionalProperties: false
+      properties:
+        kind: { type: string, const: sale }
+        price: { type: number, format: decimal, minimum: 0 }
+    GeneralNotice:
+      type: object
+      required: [text]
+      additionalProperties: false
+      properties:
+        kind: { type: string }
+        text: { type: string, minLength: 1 }
+    Entry:
+      type: object
+      required: [id, title]
+      properties:
+        id: { type: integer, format: int32 }
+        title: { type: string }
+    CatalogEvent:
+      type: object
+      required: [data]
+      properties:
+        data: { type: string }
+        event: { type: string }
+        id: { type: string }
+        retry: { type: integer, format: int32, minimum: 0 }
