@@ -15,8 +15,22 @@ internal sealed class JsonContextEmitter
 
     internal void ValueType(string name) => valueTypes.Add(name);
 
+    // A mapped body still needs schema checks and model generation. Only the
+    // application type is serialized. Custom converters need their hidden roots
+    // even if we first encounter a union through a mapped body.
+    private bool tracking = true;
+
+    internal string WithTracking(bool enabled, Func<string> resolve)
+    {
+        var previous = tracking;
+        tracking = enabled;
+        try { return resolve(); }
+        finally { tracking = previous; }
+    }
+
     internal string Track(string type)
     {
+        if (!tracking) return type;
         // Nullable<T> is its own serialization root. The reference-type annotation
         // is not a distinct type and cannot appear at the top level of typeof().
         var underlying = type.TrimEnd('?');
@@ -28,7 +42,11 @@ internal sealed class JsonContextEmitter
     internal void Emit(DocumentPipeline run)
     {
         var name = run.Name + "JsonContext";
-        var attributes = types.Select(type => $"[JsonSerializable(typeof({type}))]");
+        // A mapped application result can contain a nested type with the same simple name
+        // as an unrelated wire type. Keep the property stable when another root is added.
+        var attributes = types.Select(type => type.StartsWith("global::", StringComparison.Ordinal)
+            ? $"[JsonSerializable(typeof({type}), TypeInfoPropertyName = {Quote(Property(type))})]"
+            : $"[JsonSerializable(typeof({type}))]");
         run.Add("", name, $$"""
             [JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata)]
             [JsonSerializable(typeof(global::Microsoft.AspNetCore.Mvc.ProblemDetails))]
@@ -54,5 +72,16 @@ internal sealed class JsonContextEmitter
                 }
             }
             """, "using global::System.Text.Json.Serialization.Metadata; using global::Microsoft.Extensions.DependencyInjection;");
+    }
+
+    private static string Property(string type)
+    {
+        var name = new System.Text.StringBuilder("Oam");
+        foreach (var c in type.Substring("global::".Length))
+        {
+            if (char.IsLetterOrDigit(c)) name.Append(c);
+            else name.Append('_').Append(((int)c).ToString("X4", System.Globalization.CultureInfo.InvariantCulture));
+        }
+        return name.ToString();
     }
 }

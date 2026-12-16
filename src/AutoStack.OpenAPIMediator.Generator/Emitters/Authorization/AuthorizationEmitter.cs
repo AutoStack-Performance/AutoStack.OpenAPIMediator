@@ -23,8 +23,12 @@ internal static class AuthorizationEmitter
             if (selector?.Anonymous == true || selector == null && security != null) return ".AllowAnonymous()";
             if (selector == null) throw new ContractError(107, $"Configure authorization for {source.Operation.OperationId}.");
             if (selector.Roles is { Length: > 0 } required)
+            {
+                if (run.Wants("Endpoints")) run.IncludeSchemePolicy();
                 return (selector.Policy == null ? ".RequireAuthorization()" : $".RequireAuthorization({Quote(selector.Policy)})")
-                    + $".RequireAuthorization(policy => policy.RequireRole({Arguments(required)}))";
+                    + $".RequireAuthorization(policy => global::AutoStack.OpenAPIMediator.Generated.SchemePolicy.RequireRoles(" +
+                    $"policy, typeof(global::{run.Namespace}.{run.Name}EndpointRegistration), group.ServiceProvider, [{Arguments(required)}]))";
+            }
             return selector.Policy == null ? ".RequireAuthorization()" : $".RequireAuthorization({Quote(selector.Policy)})";
         }
 
@@ -59,7 +63,7 @@ internal static class AuthorizationEmitter
         if (run.Wants("Endpoints")) run.IncludeSchemePolicy();
         var schemes = branches.SelectMany(b => b.Select(r => r.Scheme)).Distinct(StringComparer.Ordinal);
         var policy = $"policy.AddAuthenticationSchemes({Arguments(schemes)})";
-        var document = $"typeof(global::{run.Namespace}.{run.Name}EndpointRegistration)";
+        var document = $"typeof(global::{run.Namespace}.{run.Name}EndpointRegistration), group.ServiceProvider";
         var metadata = branches.Select(group => "[" + string.Join(", ", group.Select(r =>
             $"new({Quote(r.Scheme)}, {Flag(r.OAuth)}, [{Arguments(r.Values)}])")) + "]");
         var start = $".WithMetadata(new global::AutoStack.OpenAPIMediator.Generated.SecurityMetadata([{string.Join(", ", metadata)}], {Flag(optional)}, [{Arguments(selector?.Roles ?? [])}], {(selector?.Policy == null ? "null" : Quote(selector.Policy))}))"

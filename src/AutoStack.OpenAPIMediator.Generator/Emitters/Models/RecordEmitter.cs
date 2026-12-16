@@ -4,6 +4,15 @@ namespace AutoStack.OpenAPIMediator.Generator.Emitters.Models;
 
 internal static class RecordEmitter
 {
+    // Closed derived models can repeat inherited names with an unconstrained {} schema.
+    private static bool IsPlaceholder(IOpenApiSchema schema)
+    {
+        if (schema is not OpenApiSchema { Type: null }) return false;
+        using var output = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
+        schema.SerializeAsV31(new OpenApiJsonWriter(output));
+        return System.Text.Json.Nodes.JsonNode.Parse(output.ToString()) is System.Text.Json.Nodes.JsonObject { Count: 0 };
+    }
+
     internal static IEnumerable<IOpenApiSchema> Parts(IOpenApiSchema schema, HashSet<IOpenApiSchema>? visiting = null)
     {
         ModelPipeline.CheckKeywords(schema, "object");
@@ -11,7 +20,8 @@ internal static class RecordEmitter
         if (!visiting.Add(schema)) throw new ContractError(207, "Cyclic allOf.");
         foreach (var part in schema.AllOf ?? [])
         {
-            if (Kind(part) is not (0 or JsonSchemaType.Object)) throw new ContractError(202, "Expected an object in allOf.");
+            if (Kind(part) is not (0 or JsonSchemaType.Object))
+                throw new ContractError(202, $"Expected an object in allOf, found {Kind(part)} ({part.Format}) within {Kind(schema)} ({schema.Format}).");
             foreach (var nested in Parts(part, visiting)) yield return nested;
         }
         visiting.Remove(schema);
@@ -30,8 +40,9 @@ internal static class RecordEmitter
         foreach (var group in properties)
         {
             foreach (var entry in group) ModelPipeline.CheckKeywords(entry.Value, group.Key);
-            var property = group.First().Value;
-            if (group.Any(p => p.Value.Type != property.Type || p.Value.Format != property.Format ||
+            var definitions = group.Count() == 1 ? group.ToArray() : group.Where(p => !IsPlaceholder(p.Value)).ToArray();
+            var property = definitions.Length == 0 ? group.First().Value : definitions[0].Value;
+            if (definitions.Any(p => p.Value.Type != property.Type || p.Value.Format != property.Format ||
                 p.Value.ReadOnly != property.ReadOnly || p.Value.WriteOnly != property.WriteOnly ||
                 !ReferenceEquals(p.Value, property) && Kind(property) is JsonSchemaType.Array or JsonSchemaType.Object))
                 throw new ContractError(202, $"Conflicting definitions for '{group.Key}'.");
@@ -66,13 +77,16 @@ internal static class RecordEmitter
             if (!names.Add(member)) throw new ContractError(201, $"Conflicting property {name}.{member}.");
             var type = models.TypeOf(property, name + member, input);
             bool nullable = type.EndsWith("?", StringComparison.Ordinal);
+            if (models.Run.Wants("BindingMetadata"))
+                models.MemberMetadata.Add((name, wire, property, nullable));
             string check = nullable ? "" : "if (value is null) throw new JsonException(" + Quote(wire + " cannot be null.") + ");";
             if (required)
             {
                 // Value types already reject JSON null.
                 if (!nullable && type is not ("string" or "Uri" or "byte[]") && !type.EndsWith("[]", StringComparison.Ordinal) &&
                     !type.StartsWith("Dictionary", StringComparison.Ordinal) &&
-                    !(type.StartsWith("global::", StringComparison.Ordinal) && (Kind(property) == JsonSchemaType.Object || property.Discriminator != null || property.AllOf?.Count > 0))) check = "";
+                    !(type.StartsWith("global::", StringComparison.Ordinal) && (Kind(property) == JsonSchemaType.Object ||
+                        property.Discriminator != null || property.AllOf?.Any(s => Kind(s) is JsonSchemaType.Object or 0) == true))) check = "";
                 members.Add($$"""
                     {{Doc(property.Description)}}[JsonPropertyName({{Quote(wire)}})]
                     public required {{type}} {{member}} { get; init {{(check.Length == 0 ? ";" : "{ " + check + " field = value; }")}} }

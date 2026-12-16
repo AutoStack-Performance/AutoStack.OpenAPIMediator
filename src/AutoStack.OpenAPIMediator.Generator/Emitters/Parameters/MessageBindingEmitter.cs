@@ -7,7 +7,7 @@ internal sealed class MessageBindingEmitter : IEmitter<HandlerSource, HandlerCon
 {
     public HandlerContext Emit(HandlerSource source, HandlerContext context, CancellationToken cancellationToken)
     {
-        var binding = BindingEmitter.Handler(source.MessageType, source.Parameters);
+        var binding = BindingEmitter.Handler(source.Construct ? "BoundRequest" : source.MessageType, source.Parameters);
         return context.Append(binding.Setup) with { Signature = binding.Signature };
     }
 }

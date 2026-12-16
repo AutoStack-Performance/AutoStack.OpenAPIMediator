@@ -7,4 +7,9 @@ if (args is ["--paired-headers"])
     return;
 }
 
-BenchmarkSwitcher.FromAssembly(typeof(AutoStack.OpenAPIMediator.Benchmarks.GeneratorBenchmarks).Assembly).Run(args);
+var summaries = BenchmarkSwitcher.FromAssembly(typeof(GeneratorBenchmarks).Assembly).Run(args);
+foreach (var summary in summaries)
+{
+    if (summary.HasCriticalValidationErrors || summary.Reports.Any(report => !report.Success))
+        Environment.ExitCode = 1;
+}

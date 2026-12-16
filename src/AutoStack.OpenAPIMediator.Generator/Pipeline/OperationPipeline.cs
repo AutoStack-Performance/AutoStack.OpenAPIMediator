@@ -26,18 +26,41 @@ internal sealed class OperationPipeline(DocumentPipeline run, ModelPipeline mode
         var kind = query ? "Query" : "Command";
         var folder = kind == "Query" ? "Queries" : "Commands";
         Message = name.EndsWith(kind, StringComparison.Ordinal) ? name : name + kind;
-        run.Claim(102, run.Namespace + "." + folder + "." + Message);
+        var messageNamespace = run.Conventions.MessageNamespace(operation, folder);
+        var id = operation.OperationId!;
+        var applicationResult = run.Conventions.ApplicationResult(id);
+        var asyncConstruction = run.Conventions.Customize(id, "ConstructAsync");
+        if (asyncConstruction && run.Conventions.Customize(id, "Construct"))
+            throw new ContractError(106, $"Choose either Construct or ConstructAsync for {id}.");
+        var construct = asyncConstruction || run.Conventions.Customize(id, "Construct");
+        var mapped = options["name"] == null ? run.Conventions.MessageName(id) : null;
+        var declaration = mapped ?? Message;
+        if (!declaration.EndsWith(kind, StringComparison.Ordinal))
+            throw new ContractError(5, $"MessageName for {id} must end in {kind}.");
 
         var policy = AuthorizationEmitter.Resolve(source, options, run);
         var parameters = BindingEmitter.Read(source, models, name, route);
         var responses = new ResponseEmitter(models, name, operation, source.Method.Method == "HEAD");
-        var responseType = responses.Declare();
-        MessageEmitter.Emit(run, operation, parameters, folder, responses.Streaming ? "Stream" + kind : kind, Message, responseType);
+        var messageResponse = run.Conventions.Customize(id, "MessageResponse");
+        var customResponse = run.Conventions.Customize(id, "Response");
+        var directApplicationBody = applicationResult != null && !messageResponse && !customResponse;
+        var wireResult = responses.Declare(query, directApplicationBody);
+        var responseType = applicationResult == null ? wireResult : "global::" + applicationResult;
+        var messageKind = responses.Streaming ? "Stream" + kind : kind;
+        var signature = construct ? "custom" : "bound:" + string.Join("|", parameters.Select(p => $"{p.Type} {p.Name}={p.Default}"));
+        run.Claim(102, messageNamespace + "." + declaration,
+            applicationResult == null ? null : $"{messageKind}:{applicationResult}:{signature}");
+        if (messageResponse && customResponse)
+            throw new ContractError(106, $"Choose either MessageResponse or Response for {id}.");
+        if (directApplicationBody)
+            responses.UseApplicationBody(responseType);
+        MessageEmitter.Emit(run, operation, parameters, folder, messageKind, declaration, responseType);
         if (!run.Wants("Endpoints")) return;
-        string messageName = $"{run.Namespace}.{folder}.{Message}";
+        string messageName = $"{messageNamespace}.{declaration}";
         var input = new HandlerSource(source, models, "global::" + messageName, parameters, responses, policy);
-        var initial = RouteEmitter.Create(source, route, run.Cancellation);
+        var constrained = bool.TryParse(run.Conventions.Operation(source.Operation.OperationId!, 5), out var enabled) && enabled;
+        var initial = RouteEmitter.Create(source, route, run.Cancellation, run.EndpointNamePrefix, constrained);
         var context = EndpointPipeline.Handler.Execute(input, initial, run.Cancellation);
-        EndpointFinalizer.Write(run, Message, messageName, context);
+        EndpointFinalizer.Write(run, Message, messageName, context, input, responseType);
     }
 }

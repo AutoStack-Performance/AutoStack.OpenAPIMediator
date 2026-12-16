@@ -1,5 +1,9 @@
 # AutoStack.OpenAPIMediator product requirements
 
+## Host integration
+
+Support shared build conventions for tag-based message namespaces, document-specific endpoint names and header ownership. Maintain public operation IDs and middleware header documentation. Hosts can add registration metadata through endpoint partials and reuse an authenticated principal for single-scheme OAuth2 and OpenID Connect. Support strict identity checks and all-role matching while preserving existing defaults. Accept closed objects expressed with `additionalProperties: {not: {}}` and distinguish object unions by unique required string literals.
+
 **Version 1.0 target · Approved direction · December 14, 2026**
 
 This document describes the intended product. The [delivery milestones](#delivery-milestones) define the evidence required before claiming support. The sample demonstrates the development package. Package availability, passing tests and production readiness require separate verification.

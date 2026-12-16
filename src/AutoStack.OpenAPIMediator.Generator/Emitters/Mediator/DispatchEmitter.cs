@@ -7,6 +7,12 @@ internal sealed class DispatchEmitter : IEmitter<HandlerSource, HandlerContext>
 {
     public HandlerContext Emit(HandlerSource source, HandlerContext context, CancellationToken cancellationToken)
     {
+        if (source.Custom("ConstructAsync"))
+            context = context.Append("var applicationMessage = await CreateMessageAsync(message, http, sender, ct);");
+        else if (source.Construct) context = context.Append("var applicationMessage = CreateMessage(message, http);");
+        var argument = source.Construct ? "applicationMessage" : "message";
+        if (source.Custom("Message")) context = context.Append("message = MapMessage(message, http);");
+        if (source.Custom("Dispatch")) return context.Append($"var result = await DispatchAsync({argument}, http, sender, ct);");
         if (source.Parameters.Any(p => p.StreamUpload))
         {
             if (source.Responses.Streaming)
@@ -15,6 +21,6 @@ internal sealed class DispatchEmitter : IEmitter<HandlerSource, HandlerContext>
         }
         return source.Responses.Streaming
             ? context.Append(source.Responses.Negotiate(), "var result = sender.CreateStream(message, ct);")
-            : context.Append("var result = await sender.Send(message, ct);");
+            : context.Append($"var result = await sender.Send({argument}, ct);");
     }
 }

@@ -10,7 +10,16 @@ internal sealed class DocumentPipeline(Input input, CancellationToken ct)
     private readonly SourceText text = SourceText.From(input.Text);
     private readonly List<Diagnostic> diagnostics = [];
     private readonly List<Artifact> files = [];
+    private bool format = true;
+    internal bool DeferEndpoints { get; private set; }
     private readonly List<Claim> claims = [];
+    private readonly Dictionary<string, string?> messageClaims = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string, bool), ExternalModel> externals = new();
+    internal void External(string id, string type, IOpenApiSchema schema, bool inputModel)
+    {
+        if (!externals.ContainsKey((id, inputModel)))
+            externals.Add((id, inputModel), new(id, type, Locate(id), schema, inputModel));
+    }
     private readonly HashSet<string> hints = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> outputs = new(StringComparer.OrdinalIgnoreCase);
     private string? anchor;
@@ -20,6 +29,9 @@ internal sealed class DocumentPipeline(Input input, CancellationToken ct)
     internal bool Is32 { get; private set; }
     internal string Namespace => input.Namespace;
     internal string Name => input.Name;
+    internal string EndpointNamePrefix => input.EndpointNamePrefix;
+    internal bool RejectUnexpectedBody => string.Equals(input.RejectUnexpectedBody, "true", StringComparison.OrdinalIgnoreCase);
+    internal BuildConventions Conventions { get; } = new(input);
     internal CancellationToken Cancellation => ct;
     internal bool Wants(string part) => outputs.Contains(part);
 
@@ -29,11 +41,19 @@ internal sealed class DocumentPipeline(Input input, CancellationToken ct)
     internal void IncludeSchemePolicy()
     {
         var source = Emitters.Authorization.SchemePolicyEmitter.Source;
-        if (hints.Add(source.Hint)) files.Add(source);
+        if (hints.Add(source.Hint)) files.Add(source with { Format = format });
     }
 
     internal void Execute()
     {
+        if (input.FormatGeneratedCode.Length != 0 && !bool.TryParse(input.FormatGeneratedCode, out format))
+            throw new ContractError(5, "OpenApiMediatorFormatGeneratedCode must be true or false.");
+        if (input.DeferEndpoints.Length != 0)
+        {
+            if (!bool.TryParse(input.DeferEndpoints, out var defer))
+                throw new ContractError(5, "OpenApiMediatorDeferEndpoints must be true or false.");
+            DeferEndpoints = defer;
+        }
         static bool Valid(string value) => SyntaxFacts.IsValidIdentifier(value) &&
             SyntaxFacts.GetKeywordKind(value) == SyntaxKind.None;
         if (!Valid(Name) || Namespace.Split('.').Any(s => !Valid(s)))
@@ -41,12 +61,15 @@ internal sealed class DocumentPipeline(Input input, CancellationToken ct)
         foreach (var flag in input.Flags.Split(',', ';'))
         {
             var output = flag.Trim();
-            if (output is not ("Models" or "Commands" or "Queries" or "Endpoints" or "OpenApi" or "StaticOpenApi"))
-                throw new ContractError(8, "Select Models, Commands, Queries, Endpoints, StaticOpenApi or OpenApi in OpenApiMediatorGenerate.");
+            if (output is not ("Models" or "Commands" or "Queries" or "Endpoints" or "BindingMetadata" or "OpenApi" or "StaticOpenApi"))
+                throw new ContractError(8, "Select Models, Commands, Queries, Endpoints, BindingMetadata, StaticOpenApi or OpenApi in OpenApiMediatorGenerate.");
             outputs.Add(output);
+            if (output == "OpenApi") outputs.Add("BindingMetadata");
         }
-        if ((Wants("OpenApi") || Wants("StaticOpenApi")) && !Wants("Endpoints"))
-            throw new ContractError(8, "OpenApi requires Endpoints in the host project.");
+        if (Wants("Endpoints") && DeferEndpoints && input.RequiresEarlyEndpoints)
+            throw new ContractError(5, "Disable OpenApiMediatorDeferEndpoints when using Native AOT or the request delegate generator.");
+        if ((Wants("BindingMetadata") || Wants("StaticOpenApi")) && !Wants("Endpoints"))
+            throw new ContractError(8, "OpenAPI metadata requires Endpoints in the host project.");
         if (input.Error != null) throw new ContractError(4, input.Error, "$ref");
         var result = ContractParser.Parse(input.Json ?? input.Text, input.Json == null ? input.Path : "bundle.json", ct);
         if (result.Document is not { } document)
@@ -59,6 +82,7 @@ internal sealed class DocumentPipeline(Input input, CancellationToken ct)
         Is32 = result.Diagnostic!.SpecificationVersion == OpenApiSpecVersion.OpenApi3_2;
         if (Is32) Emitters.Documentation.ContractMetadataEmitter.ValidateTags(document);
         new OpenApiWalker(new ReferenceCheck(ct)).Walk(document);
+        Conventions.Validate();
         Claim(7, Name);
         var options = Options(document, "routePrefix", "authorization");
         var prefix = RoutePrefix(document, options);
@@ -87,7 +111,7 @@ internal sealed class DocumentPipeline(Input input, CancellationToken ct)
                     (op.PathItem.Servers?.Count > 0 || op.Operation.Servers?.Count > 0))
                     throw new ContractError(9, "Set a document RoutePrefix for operation-specific servers.");
                 var route = Emitters.Routing.RouteEmitter.RelativePath(prefix, op.Path);
-                Claim(101, op.Operation.OperationId!);
+                Claim(101, EndpointNamePrefix + op.Operation.OperationId!);
                 Claim(103, op.Method + " " + Regex.Replace((prefix + route).TrimEnd('/'), @"\{[^{}]+\}", "{}").ToLowerInvariant());
                 var call = new OperationPipeline(this, models, op, settings, route);
                 call.Execute();
@@ -100,7 +124,10 @@ internal sealed class DocumentPipeline(Input input, CancellationToken ct)
         {
             Register(document, prefix, endpoints);
             Authentication.Emit(this);
-            if (Wants("OpenApi")) Emitters.Documentation.ExportEmitter.Emit(this, document);
+            if (Wants("BindingMetadata"))
+                Emitters.Documentation.BindingMetadataEmitter.Emit(this, document, models);
+            if (Wants("OpenApi"))
+                Emitters.Documentation.ExportEmitter.Emit(this, document);
             if (Wants("StaticOpenApi")) Emitters.Documentation.StaticDocumentEmitter.Emit(this, document, prefix);
             if (endpoints.Count > 0) Json.Emit(this);
         }
@@ -116,10 +143,11 @@ internal sealed class DocumentPipeline(Input input, CancellationToken ct)
         return 1;
     }
 
-    internal void Add(string folder, string name, string source, string imports = "", bool requiresJwt = false)
+    internal void Add(string folder, string name, string source, string imports = "", bool requiresJwt = false, string? targetNamespace = null,
+        bool sharedMessage = false)
     {
         ct.ThrowIfCancellationRequested();
-        var ns = folder.Length == 0 ? Namespace : Namespace + "." + folder;
+        var ns = targetNamespace ?? (folder.Length == 0 ? Namespace : Namespace + "." + folder);
         var unit = $$"""
             // <auto-generated />
             #nullable enable
@@ -132,12 +160,40 @@ internal sealed class DocumentPipeline(Input input, CancellationToken ct)
             namespace {{ns}};
             {{source}}
             """;
-        var hint = $"{Name}.{ns}.{name}.g.cs";
-        if (!hints.Add(hint)) throw new ContractError(201, $"Conflicting generated file '{hint}'.");
-        files.Add(new(hint, unit, requiresJwt));
+        var hint = folder == "Models" && targetNamespace != null
+            ? $"SharedModel.{ns}.{name}.g.cs"
+            : sharedMessage ? $"SharedMessage.{ns}.{name}.g.cs" : $"{Name}.{ns}.{name}.g.cs";
+        if (!hints.Add(hint))
+        {
+            // Message claims independently reject incompatible kinds and response types.
+            if (sharedMessage) return;
+            throw new ContractError(201, $"Conflicting generated file '{hint}'.");
+        }
+        files.Add(new(hint, unit, requiresJwt, format, Deferred: DeferEndpoints && folder == "Endpoints" && !requiresJwt));
     }
 
-    internal void Claim(int id, string name) => claims.Add(new(id, name, Locate(anchor)));
+    internal void Claim(int id, string name, string? shape = null)
+    {
+        if (id == 102)
+        {
+            if (messageClaims.TryGetValue(name, out var previous))
+            {
+                if (shape == null || shape != previous)
+                    throw new ContractError(102, $"Conflicting message '{name}' at '{anchor}'.");
+                return;
+            }
+            messageClaims.Add(name, shape);
+        }
+        claims.Add(new(id, name, Locate(anchor), shape));
+    }
+    internal void ClaimSchema(string name, string id, string source)
+    {
+        var schema = SourceDocument["components"]?["schemas"]?[id]?.AsObject()
+            ?? throw new ContractError(201, $"Missing shared schema '{id}'.");
+        var declaration = string.Join("\n", source.Split('\n').Where(line =>
+            !line.TrimStart().StartsWith("///", StringComparison.Ordinal)));
+        claims.Add(new(201, name, Locate(id), declaration + SchemaShape.Of(schema, SourceDocument, ct)));
+    }
 
     internal void Report(int id, string message, string? at = null) =>
         diagnostics.Add(Issue(id, message, Locate(at ?? anchor)));
@@ -151,7 +207,7 @@ internal sealed class DocumentPipeline(Input input, CancellationToken ct)
 
     internal Generation Complete() => new(diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error)
         ? [] : files.OrderBy(f => f.Hint, StringComparer.Ordinal).ToImmutableArray(),
-        diagnostics.ToImmutableArray(), claims.ToImmutableArray());
+        diagnostics.ToImmutableArray(), claims.ToImmutableArray(), externals.Values.ToImmutableArray());
 
     private string RoutePrefix(OpenApiDocument document, JsonObject options)
     {
@@ -184,6 +240,17 @@ internal sealed class DocumentPipeline(Input input, CancellationToken ct)
             {
                 {{authorization}}
                 {{Emitters.Documentation.ContractMetadataEmitter.Types}}
+
+                static partial void OnValidationError(global::Microsoft.AspNetCore.Http.HttpContext http,
+                    Dictionary<string, string[]> errors, ref global::Microsoft.AspNetCore.Http.IResult? result);
+
+                internal static global::Microsoft.AspNetCore.Http.IResult ValidationError(
+                    global::Microsoft.AspNetCore.Http.HttpContext http, Dictionary<string, string[]> errors)
+                {
+                    global::Microsoft.AspNetCore.Http.IResult? result = null;
+                    OnValidationError(http, errors, ref result);
+                    return result ?? global::Microsoft.AspNetCore.Http.Results.ValidationProblem(errors);
+                }
 
                 public static RouteGroupBuilder Map{{Name}}Endpoints(this IEndpointRouteBuilder endpoints)
                 {

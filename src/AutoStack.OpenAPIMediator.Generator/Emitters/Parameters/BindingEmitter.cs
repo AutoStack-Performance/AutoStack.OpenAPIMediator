@@ -28,6 +28,7 @@ internal static class BindingEmitter
         foreach (var p in parameters)
         {
             var wire = p.Name ?? throw new ContractError(104, "Missing parameter name.");
+            if (p.In == ParameterLocation.Header && models.Run.Conventions.MiddlewareHeader(wire, source.Operation.OperationId, false)) continue;
             var member = Pascal(wire);
             if (!used.Add(member)) throw new ContractError(111, $"Conflicting parameter '{wire}'.");
             if ((models.Run.Is32 && p.In == ParameterLocation.QueryString) || (p.In == ParameterLocation.Cookie && !(p.Content?.Count > 0)))
@@ -76,7 +77,7 @@ internal static class BindingEmitter
             {
                 signature.Add($"{p.Attribute} JsonElement{(p.Required ? "" : "?")} {raw},");
                 var invalid = p.Required ? $"!{helper}.Accepts({raw})" : $"{raw}.HasValue && !{helper}.Accepts({raw}.Value)";
-                setup.Add($"if ({invalid}) return global::Microsoft.AspNetCore.Http.Results.ValidationProblem(new Dictionary<string, string[]> {{ [\"input\"] = [\"Request violates JSON Schema.\"] }});");
+                setup.Add($"if ({invalid}) return EndpointRegistration.ValidationError(http, new Dictionary<string, string[]> {{ [\"input\"] = [\"Request violates JSON Schema.\"] }});");
                 args.Add(p.Required ? $"{helper}.Project({raw})" : $"{raw}.HasValue ? {helper}.Project({raw}.Value) : null");
                 continue;
             }
@@ -101,10 +102,13 @@ internal static class BindingEmitter
             {
                 var enumSchema = array ? p.Schema.Items! : p.Schema;
                 var enumType = p.Type.TrimEnd('?', '[', ']');
-                var arms = enumSchema.Enum!.Where(v => v != null).Select(v =>
+                var arms = enumSchema.Enum!.Where(v => v != null && !JsonNullSentinel.IsJsonNullSentinel(v)).Select(v =>
                 {
-                    string value = Kind(enumSchema) == JsonSchemaType.Integer ? v!.ToJsonString() : v!.GetValue<string>();
-                    string member = Kind(enumSchema) == JsonSchemaType.Integer ? "Value" + value.Replace("-", "Minus") : Pascal(value);
+                    bool numeric = Kind(enumSchema) is JsonSchemaType.Integer or JsonSchemaType.Number;
+                    string value = numeric ? v!.ToJsonString() : v!.GetValue<string>();
+                    if (numeric && enumType.StartsWith("global::", StringComparison.Ordinal))
+                        return $"{Quote(value)} => ({enumType})({value}L),";
+                    string member = Enums.EnumEmitter.Member(value, numeric);
                     return $"{Quote(value)} => {enumType}.{member},";
                 });
                 setup.Add($"{enumType} Parse{i}(string value) => value switch {{ {string.Join(" ", arms)} _ => throw new FormatException() }};");

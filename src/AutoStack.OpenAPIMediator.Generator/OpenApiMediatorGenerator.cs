@@ -32,12 +32,14 @@ public sealed class OpenApiMediatorGenerator : IIncrementalGenerator
         var files = documents.Collect().SelectMany(static (docs, _) => docs.SelectMany(d => d.Files)
             .GroupBy(f => f.Hint, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToImmutableArray())
             .WithTrackingName("OpenApiArtifacts");
-        // The framework generators must see endpoint mappings and JsonSerializerContext
-        // declarations in their input compilation. Only JWT registration needs symbols.
+        // Always expose serialization roots and messages to downstream generators.
+        // Managed hosts can opt out of downstream endpoint discovery.
 #pragma warning disable RSEXPERIMENTAL007
-        context.RegisterPreCompilationSourceOutput(files.Where(static f => !f.RequiresJwt), static (output, file) =>
+        context.RegisterPreCompilationSourceOutput(files.Where(static f => !f.RequiresJwt && !f.Deferred), static (output, file) =>
             output.AddSource(file.Hint, Format(file, output.CancellationToken)));
 #pragma warning restore RSEXPERIMENTAL007
+        context.RegisterSourceOutput(files.Where(static f => f.Deferred), static (output, file) =>
+            output.AddSource(file.Hint, Format(file, output.CancellationToken)));
         context.RegisterSourceOutput(files.Where(static f => f.RequiresJwt).Combine(jwtBearer), static (output, pair) =>
         {
             if (pair.Right) output.AddSource(pair.Left.Hint, Format(pair.Left, output.CancellationToken));
@@ -46,13 +48,20 @@ public sealed class OpenApiMediatorGenerator : IIncrementalGenerator
         {
             foreach (var diagnostic in doc.Diagnostics) output.ReportDiagnostic(diagnostic);
         });
+        var externals = documents.SelectMany(static (doc, _) => doc.Externals);
+        context.RegisterSourceOutput(externals.Combine(context.CompilationProvider),
+            static (output, pair) => pair.Left.Validate(output, pair.Right));
         context.RegisterSourceOutput(documents.Select(static (doc, _) => doc.Claims).Collect(),
             static (output, sets) =>
             {
-                var seen = new HashSet<(int, string)>();
+                var seen = new Dictionary<(int, string), Claim>();
                 foreach (var claim in sets.SelectMany(x => x))
-                    if (!seen.Add((claim.Id, claim.Name)))
-                        output.ReportDiagnostic(Issue(claim.Id, $"Duplicate '{claim.Name}'.", claim.Location));
+                {
+                    var key = (claim.Id, claim.Name);
+                    if (!seen.TryGetValue(key, out var previous)) seen.Add(key, claim);
+                    else if (claim.Shape == null || claim.Shape != previous.Shape)
+                        output.ReportDiagnostic(Issue(claim.Id, $"Duplicate '{claim.Name}'. First declared in {previous.Location.GetLineSpan().Path}.", claim.Location));
+                }
             });
     }
 
@@ -60,6 +69,7 @@ public sealed class OpenApiMediatorGenerator : IIncrementalGenerator
     private static SourceText Format(Artifact artifact, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        if (!artifact.Format) return SourceText.From(artifact.Text + "\n", Encoding.UTF8);
         var unit = SyntaxFactory.ParseCompilationUnit(artifact.Text);
         return SourceText.From(unit.NormalizeWhitespace(eol: "\n").ToFullString() + "\n", Encoding.UTF8);
     }
@@ -73,7 +83,16 @@ public sealed class OpenApiMediatorGenerator : IIncrementalGenerator
         if (!reference && Get("Document") != "true" || config.GlobalOptions.TryGetValue("build_property.OpenApiMediatorEnabled",
             out var enabled) && string.Equals(enabled, "false", StringComparison.OrdinalIgnoreCase)) return null;
         config.GlobalOptions.TryGetValue("build_property._OpenApiMediatorOutputs", out var flags);
-        return new(file.Path, file.GetText(ct)?.ToString() ?? "", Get("Name"), Get("Namespace"), Get("RoutePrefix"), flags ?? "", reference);
+        config.GlobalOptions.TryGetValue("build_property.OpenApiMediatorFormatGeneratedCode", out var format);
+        config.GlobalOptions.TryGetValue("build_property.OpenApiMediatorDeferEndpoints", out var defer);
+        bool Enabled(string key) => config.GlobalOptions.TryGetValue("build_property." + key, out var value)
+            && string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
+        return new(file.Path, file.GetText(ct)?.ToString() ?? "", Get("Name"), Get("Namespace"), Get("RoutePrefix"), flags ?? "", reference,
+            EndpointNamePrefix: Get("EndpointNamePrefix"), RequestHeaders: Get("RequestHeaders"),
+            ResponseHeaders: Get("ResponseHeaders"), Namespaces: Get("Namespaces"), Operations: Get("Operations"),
+            Schemas: Get("Schemas"), Types: Get("Types"), Messages: Get("Messages"),
+            RejectUnexpectedBody: Get("RejectUnexpectedBody"), FormatGeneratedCode: format?.Trim() ?? "",
+            DeferEndpoints: defer?.Trim() ?? "", RequiresEarlyEndpoints: Enabled("PublishAot") || Enabled("EnableRequestDelegateGenerator"));
     }
 
     private static Input Bundle(Input input, ImmutableArray<Input> files, CancellationToken ct)
@@ -110,10 +129,15 @@ public sealed class OpenApiMediatorGenerator : IIncrementalGenerator
     }
 }
 
-internal sealed record Input(string Path, string Text, string Name, string Namespace, string Prefix, string Flags, bool Reference = false, string? Json = null, string? Error = null);
-internal sealed record Artifact(string Hint, string Text, bool RequiresJwt = false);
-internal sealed record Claim(int Id, string Name, Location Location);
-internal sealed record Generation(ImmutableArray<Artifact> Files, ImmutableArray<Diagnostic> Diagnostics, ImmutableArray<Claim> Claims);
+internal sealed record Input(string Path, string Text, string Name, string Namespace, string Prefix, string Flags,
+    bool Reference = false, string? Json = null, string? Error = null, string EndpointNamePrefix = "",
+    string RequestHeaders = "", string ResponseHeaders = "", string Namespaces = "", string Operations = "", string Schemas = "",
+    string Types = "", string Messages = "", string RejectUnexpectedBody = "", string FormatGeneratedCode = "",
+    string DeferEndpoints = "", bool RequiresEarlyEndpoints = false);
+internal sealed record Artifact(string Hint, string Text, bool RequiresJwt = false, bool Format = true, bool Deferred = false);
+internal sealed record Claim(int Id, string Name, Location Location, string? Shape = null);
+internal sealed record Generation(ImmutableArray<Artifact> Files, ImmutableArray<Diagnostic> Diagnostics, ImmutableArray<Claim> Claims,
+    ImmutableArray<ExternalModel> Externals);
 internal sealed class ContractError(int id, string message, string? anchor = null) : Exception(message)
 {
     internal int Id => id;

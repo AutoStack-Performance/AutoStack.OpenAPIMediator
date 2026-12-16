@@ -47,6 +47,16 @@ public class HeaderBenchmarks
         routes.DataSources.SelectMany(s => s.Endpoints).OfType<RouteEndpoint>()
             .Single(e => e.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName == name);
 
+    internal static object[] Authorization(IEndpointRouteBuilder routes, string name) =>
+        Authorization(Find(routes, name));
+
+    private static object[] Authorization(RouteEndpoint endpoint)
+    {
+        var metadata = endpoint.Metadata.Where(m => m is IAuthorizeData or AuthorizationPolicy or IAllowAnonymous).ToArray();
+        if (metadata.Length == 0) throw new InvalidOperationException($"Missing authorization for {endpoint.DisplayName}.");
+        return metadata;
+    }
+
     internal static RouteEndpoint MapComparison(WebApplication app, bool input, string manualPath)
     {
         var endpoint = Find(app, input ? "ReadSimpleheaderCompactString" : "Submit");
@@ -62,8 +72,7 @@ public class HeaderBenchmarks
                 http.Response.Headers.RetryAfter = ((SubmitAccepted)result).RetryAfter.ToString(CultureInfo.InvariantCulture);
                 return Results.StatusCode(202);
             });
-        builder.WithName("ManualHeader").WithMetadata(endpoint.Metadata
-            .Where(m => m is IAuthorizeData or AuthorizationPolicy or IAllowAnonymous).ToArray());
+        builder.WithName("ManualHeader").WithMetadata(Authorization(endpoint));
         return endpoint;
     }
 

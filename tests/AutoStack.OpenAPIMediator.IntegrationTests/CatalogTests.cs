@@ -5,6 +5,12 @@ namespace AutoStack.OpenAPIMediator.IntegrationTests;
 
 public sealed partial class StoreTests
 {
+    [Fact]
+    public async Task Bodyless_operation_rejects_content_before_dispatch()
+    {
+        using var response = await Send("GET", "/api/catalog/headers", 400, "{}", dispatched: 0);
+    }
+
     [Theory]
     [InlineData("a/b?c", "3", 200)]
     [InlineData("", "1", 200)]

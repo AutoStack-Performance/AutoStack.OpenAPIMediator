@@ -1,5 +1,78 @@
 # Configuration
 
+## Host conventions
+
+Implement the optional static partial method `OnValidationError(HttpContext http, Dictionary<string, string[]> errors, ref IResult? result)` on a document's registration class to customize structural errors. Set the result to your host's Problem Details result. Leaving it null preserves the default. This hook covers generated constraint and JSON Schema checks. ASP.NET binding errors and middleware failures retain their own error handlers. See the Store sample's ValidationErrors.cs.
+
+Set `RejectUnexpectedBody="true"` on a document to reject content on operations with no request body before dispatch. This uses ASP.NET Core body detection and the validation error hook. The default leaves unexpected content to the host.
+
+Use `Customize="MessageResponse"` when a response depends on a typed identifier from the dispatched message. This variant of `MapResponseAsync` takes the message before the result, HTTP context and cancellation token. It can be combined with `Construct` or `Dispatch`. Selecting both response signatures is an error.
+
+Use `ConstructAsync` for asynchronous input conversion such as reading a bounded upload or looking up a resource key. Implement `CreateMessageAsync(BoundRequest request, HttpContext http, ISender sender, CancellationToken ct)` returning `ValueTask<TMessage>`. Pass the cancellation token to reads and enforce the upload limit while reading even if the client omits Content-Length.
+
+Share these items across all participating projects so endpoint signatures agree with the compiled messages.
+
+```xml
+<ItemGroup>
+  <OpenApiMediatorDocument Include="shop.yaml" Name="Shop" Namespace="Example.Shop"
+                           EndpointNamePrefix="Shop." RejectUnexpectedBody="true" />
+  <OpenApiMediatorNamespace Include="Stock" Document="Shop"
+                            Commands="Example.Stock.Writes" Queries="Example.Stock.Reads" />
+  <OpenApiMediatorSchemaNamespace Include="Common" Namespace="Example.Shared" />
+  <OpenApiMediatorType Include="InventoryPage" Document="Shop" Type="Example.Page&lt;Example.Item&gt;" />
+  <OpenApiMediatorRequestHeader Include="If-None-Match" HandledBy="Middleware" />
+  <OpenApiMediatorResponseHeader Include="ETag" HandledBy="Middleware" />
+  <OpenApiMediatorResponseHeader Include="ETag" Document="Shop" Operation="GetVersion"
+                                 HandledBy="Endpoint" />
+  <OpenApiMediatorOperation Include="GetItem" Document="Shop" NullableResponse="true" />
+  <OpenApiMediatorOperation Include="FindOrder" Document="Shop" ConstrainUuidRoutes="true" />
+  <OpenApiMediatorOperation Include="CreateItem" Document="Shop" Location="/items/{id}" />
+  <OpenApiMediatorOperation Include="ImportOrder" Document="Shop"
+      MessageNamespace="Sales.Orders" Customize="Construct+Response"
+      ApplicationResult="Sales.Orders.Receipt" />
+  <OpenApiMediatorOperation Include="AdjustStock" Document="Shop" Customize="Message+Response" />
+</ItemGroup>
+```
+
+Use `ConstrainUuidRoutes="true"` to match simple UUID path parameters at routing time. Malformed UUIDs then miss the route. Other parameters retain normal binding.
+
+For independent ApiExplorer exports, add `options.WithShopBindingMetadata()` in `AddOpenApi` when generating `Endpoints;OpenApi`. This supplements existing bound parameters and CLR model members with validation constraints, documents middleware headers and adds response headers to observed statuses. Route registration, media types, body types, statuses and security still come from the host. Use this mode separately from the complete contract export.
+
+The prefix applies to endpoint names only. The public operation ID stays unchanged. Message namespace rules match OpenAPI tags. Schema namespace rules match a component name or a dotted component prefix. The longest matching prefix wins. Use the same mapping across documents to emit one declaration for compatible components. A disagreement in generated members or schema constraints, including referenced scalars, produces OAM201. Map nested models too if the parent depends on them.
+
+Header names are case insensitive. Operation rules take precedence over document defaults and document rules take precedence over global defaults. Conflicting matches at equal precedence fail the build.
+
+Use `OpenApiMediatorType` to reuse a public class or closed generic already visible in the compilation. Supply the component key and fully qualified type names. The generator checks public members, required nullability, basic wire types, JSON names and input construction. It rejects extra visible members. Keep application-specific converters and nested serialization covered by round-trip tests.
+
+For an existing public enum, map the schema with `OpenApiMediatorType`. Integer literals must match all distinct CLR values exactly. The member names and declaration order can differ. For strings, use the generated PascalCase identifiers and supply the exact wire labels via `JsonStringEnumMemberName` when they differ. Supply an explicit JSON converter on the enum and test its case and number handling. The generator checks declared labels and cannot inspect arbitrary converter logic. See `OrderRevision` in Store.Contracts for the integer example.
+
+Middleware takes responsibility for reading, validating or writing its headers. They remain documented. Implement the optional static partial method `Configure(RouteHandlerBuilder endpoint)` in the generated endpoint's partial class to attach cache or other host metadata.
+
+Use `NullableResponse` for queries where a documented 404 represents a missing resource. This requires a single non-null JSON success without handler-owned headers. A declared 404 on its own leaves the response unchanged. For a 201 JSON result with a Location header, supply a local path ending in the required response property name. The endpoint escapes that identifier as one URL segment.
+
+Use `Construct` when an application already owns a positional constructor, for example when serialized commands have durable identities. Declare its parameters on the application partial record. The generator supplies the Mediator interface and validates the wire values in a private endpoint-local `BoundRequest` before calling the required partial `CreateMessage(BoundRequest request, HttpContext http)`. See the Store GetOrder query and OrderMapping endpoint. Choose either this hook or `Message` for a given operation.
+
+An optional fully qualified `ApplicationResult` overrides the Mediator result type. It accepts closed generic types and nullable results. For a single JSON 200 with matching nullability and no handler-owned headers, the application type can supply the body directly. A JSON 201 can also use a non-null application result with a configured `Location` and no other handler-owned headers. The identifier must be a required property on the wire and accessible on the application result. Register the generated JSON context in the host. The ASP.NET endpoint then exposes that type as its actual result metadata. Check its wire compatibility with the contract. For a different shape or status, use the `Response` hook to translate the result.
+
+For shared commands across documents, use the same message namespace, operation name, kind and application result with `Construct` on both operations. Only a single message declaration is emitted. Each endpoint binds its own wire input. Conflicting signatures produce a diagnostic. The operation-level `MessageNamespace` takes precedence over tag defaults.
+
+When distinct operations dispatch one existing application message, set `MessageName` on each `OpenApiMediatorOperation` to the same complete record name, including the Command or Query suffix. This affects only the Mediator declaration. Endpoint classes, DTO names and OpenAPI operation IDs remain operation-specific. Use this only when both operations map to the same application contract.
+
+`Customize` accepts `Message`, `Dispatch` and `Response` separated by plus signs. Implement the selected private static partial methods on the endpoint. The compiler requires their exact signatures. `MapMessage` receives the validated message and HTTP context. `DispatchAsync` receives the message, context, sender and cancellation token and returns a typed ValueTask. `MapResponseAsync` receives the typed result, context and cancellation token and returns a ValueTask of IResult. Leave dispatch to the generator for ordinary requests. Streaming operations retain generated lifetime management.
+
+For a document secured by one OAuth2 or OpenID Connect scheme, the host can supply its already authenticated principal.
+
+```csharp
+services.AddShopAuthorization(options =>
+{
+    options.UseHostAuthentication = true;
+    options.StrictIdentityClaims = true;
+    options.RoleMatch = AutoStack.OpenAPIMediator.Generated.RoleMatch.All;
+});
+```
+
+The host must select the correct scheme, validate issuer and audience, and run authentication before authorization. Enriched claims remain available to handlers. Strict mode accepts delegated scopes from a single `scp` claim. Application tokens require separate opt-in. The default role match remains `Any`. Use `All` to require each declared role on the same identity.
+
 Use [Hello World](getting-started.md) for a complete build. Each participating project references the package privately, declares the same roots and referenced files, and chooses its own outputs. The analyzer runs during compilation. The web project references the assembly containing its messages.
 
 ```xml
@@ -25,6 +98,8 @@ Use [Hello World](getting-started.md) for a complete build. Each participating p
 | OpenApiMediatorReference | Additional local files visible to the reader. Paths in references resolve relative to the referencing file. These items generate no registrations. |
 | OpenApiMediatorGenerate | Required semicolon-separated output flags per project. Commas also work. Use the table below. |
 | OpenApiMediatorEnabled | Defaults to true. Set false to turn off generation, for example when compiling frozen sources. |
+| OpenApiMediatorFormatGeneratedCode | Defaults to true. Set false to skip the final Roslyn whitespace pass for builds where source inspection is unnecessary. The compiler still parses and checks every source file. |
+| OpenApiMediatorDeferEndpoints | Defaults to false. Managed hosts that do their own validation can opt into shorter registration statements and emit endpoint classes during regular generation. Other generators will no longer see the route mappings. Keep this off for ASP.NET generated validation, Native AOT, the request delegate generator and other consumers of route syntax. Messages and JSON contexts remain visible during pre-compilation. |
 | OpenApiMediatorValidateHandlers | Defaults to true. False skips handler and layout matching for the endpoint host. Dependency, language and partial declaration checks still apply. |
 | EmitCompilerGeneratedFiles | Standard SDK switch. Set true to inspect generated source on disk. |
 | CompilerGeneratedFilesOutputPath | SDK inspection folder, normally under obj. Keep it out of normal Compile items. Recompilation refreshes this generator's snapshots. |
@@ -39,6 +114,7 @@ Use [Hello World](getting-started.md) for a complete build. Each participating p
 | Commands | Generate write messages in a library with Mediator.Abstractions and the models. |
 | Queries | Generate read messages in a library with Mediator.Abstractions and the models. |
 | Endpoints | Generate HTTP binding, validation, dispatch, JSON registration and route mappings in the ASP.NET Core host. Include Mediator.SourceGenerator. |
+| BindingMetadata | Add to Endpoints for the ASP.NET Core binding metadata transformer alone. OpenApi already includes it. |
 | StaticOpenApi | Add to Endpoints for build-time documents. Explicitly map the document using the generated MapShopOpenApi method. |
 | OpenApi | Add to Endpoints for managed ASP.NET Core document transformers. See [export dependencies and registration](store-export.md). |
 

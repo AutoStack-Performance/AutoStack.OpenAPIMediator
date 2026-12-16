@@ -29,6 +29,7 @@ internal static class JsonSchemaEmitter
                     a.Required?.Any(key => arms.All(other => ReferenceEquals(a, other) || other.Properties?.ContainsKey(key) != true)) != true)) &&
                 arms.Where(a => a.Type != JsonSchemaType.Null).GroupBy(a =>
                     Kind(a) == JsonSchemaType.Integer ? JsonSchemaType.Number : Kind(a)).Any(g => g.Count() > 1) &&
+                Polymorphism.UnionEmitter.TagKey(arms.ToArray()) == null &&
                 !(arms.Count == 2 && arms.Any(a => a.Format == "uuid") &&
                   arms.Any(a => a.Const is { } c && !Guid.TryParse(c, out _)))) return true;
             return Visit(s.Items) || Visit(s.AdditionalProperties) || s.Properties?.Values.Any(Visit) == true ||

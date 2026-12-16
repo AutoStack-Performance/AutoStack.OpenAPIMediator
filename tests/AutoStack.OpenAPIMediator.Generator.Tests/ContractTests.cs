@@ -31,7 +31,8 @@ public sealed partial class ContractTests
         public override SourceText GetText(CancellationToken cancellationToken = default) => SourceText.From(value, Encoding.UTF8);
     }
 
-    private sealed class Options(string flags, bool reference = false) : AnalyzerConfigOptions
+    private sealed class Options(string flags, bool reference = false, Dictionary<string, string>? metadata = null,
+        string document = "Shop") : AnalyzerConfigOptions
     {
         public override bool TryGetValue(string key, out string value)
         {
@@ -39,23 +40,53 @@ public sealed partial class ContractTests
             {
                 "build_metadata.AdditionalFiles.OamDocument" => reference ? "" : "true",
                 "build_metadata.AdditionalFiles.OamReference" => reference ? "true" : "",
-                "build_metadata.AdditionalFiles.OamName" => "Shop",
-                "build_metadata.AdditionalFiles.OamNamespace" => "Example.Shop",
+                "build_metadata.AdditionalFiles.OamName" => document,
+                "build_metadata.AdditionalFiles.OamNamespace" => "Example." + document,
                 "build_property._OpenApiMediatorOutputs" => flags,
-                _ => ""
+                _ => metadata?.GetValueOrDefault(key) ?? ""
             };
             return value.Length > 0;
         }
     }
 
-    private sealed class Config(string flags) : AnalyzerConfigOptionsProvider
+    private sealed class Config(string flags, Dictionary<string, string>? metadata = null) : AnalyzerConfigOptionsProvider
     {
-        public override AnalyzerConfigOptions GlobalOptions { get; } = new Options(flags);
+        public override AnalyzerConfigOptions GlobalOptions { get; } = new Options(flags, metadata: metadata);
         public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => GlobalOptions;
-        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => textFile.Path.StartsWith("refs/") ? new Options(flags, true) : GlobalOptions;
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => textFile.Path.StartsWith("refs/") ? new Options(flags, true)
+            : textFile.Path == "second-store.yaml" ? new Options(flags, metadata: metadata, document: "SecondStore") : GlobalOptions;
     }
 
     private static readonly Compilation Compilation = CSharpCompilation.Create("Test");
+
+    [Theory]
+    [InlineData("etag|Middleware||", false)]
+    [InlineData("etag|Middleware||,ETag|Endpoint|Shop|ListItems", true)]
+    public void Build_conventions_preserve_metadata_and_partition_header_ownership(string response, bool wrapped)
+    {
+        var spec = Spec.Replace("operationId: ListItems",
+                "operationId: ListItems\n      tags: [Inventory]\n      parameters: [{in: header, name: If-None-Match, schema: {type: string}}]")
+            .Replace("description: Items", "description: Items\n          headers: {ETag: {required: true, schema: {type: string}}}");
+        var settings = new Config("Models,Queries,Endpoints", new()
+        {
+            ["build_metadata.AdditionalFiles.OamRequestHeaders"] = "if-none-match|Middleware||",
+            ["build_metadata.AdditionalFiles.OamResponseHeaders"] = response,
+            ["build_metadata.AdditionalFiles.OamEndpointNamePrefix"] = "Retail.",
+            ["build_metadata.AdditionalFiles.OamNamespaces"] = "Inventory||Catalog.Reads|Shop"
+        });
+        var result = CSharpGeneratorDriver.Create([new OpenApiMediatorGenerator().AsSourceGenerator()],
+            [new File(spec)], optionsProvider: settings).RunGenerators(Compilation).GetRunResult();
+        Assert.Empty(result.Diagnostics);
+        var sources = result.Results.Single().GeneratedSources;
+        var message = Assert.Single(sources, f => f.HintName.EndsWith("ListItemsQuery.g.cs")).SourceText.ToString();
+        Assert.Contains("namespace Catalog.Reads", message);
+        Assert.DoesNotContain("IfNoneMatch", message);
+        var endpoint = Assert.Single(sources, f => f.HintName.EndsWith("ListItemsQueryEndpoint.g.cs")).SourceText.ToString();
+        Assert.Contains("Retail.ListItems", endpoint);
+        Assert.Contains("Catalog.Reads.ListItemsQuery", endpoint);
+        Assert.Contains("Configure(endpoint)", endpoint);
+        Assert.Equal(wrapped, endpoint.Contains("Response.Headers"));
+    }
     private static GeneratorDriver Driver(string flags, params AdditionalText[] files) =>
         CSharpGeneratorDriver.Create([new OpenApiMediatorGenerator().AsSourceGenerator()],
             files, optionsProvider: new Config(flags), driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, true))

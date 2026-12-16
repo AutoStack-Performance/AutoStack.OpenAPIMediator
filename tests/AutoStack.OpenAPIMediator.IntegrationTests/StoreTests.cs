@@ -35,7 +35,7 @@ public sealed partial class StoreTests : IAsyncLifetime
 
     private async Task<HttpResponseMessage> Send(string method, string path, int status, string? json = null,
         string? role = "writer", string? version = null, int dispatched = 1, string media = "application/json",
-        string? weights = null, string? state = null, string? tags = null)
+        string? weights = null, string? state = null, string? tags = null, string? correlation = null)
     {
         var before = Dispatches;
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
@@ -44,6 +44,7 @@ public sealed partial class StoreTests : IAsyncLifetime
         if (tags != null) request.Headers.Add("X-Tags", tags);
         if (weights != null) request.Headers.Add("X-Weights", weights);
         if (state != null) request.Headers.Add("X-State", state);
+        if (correlation != null) request.Headers.Add("x-correlation-id", correlation);
         if (json != null) request.Content = new StringContent(json, Encoding.UTF8, media);
         var response = await client.SendAsync(request);
         Assert.True((int)response.StatusCode == status,
@@ -69,6 +70,12 @@ public sealed partial class StoreTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Uuid_constraints_reject_bad_paths_before_dispatch()
+    {
+        await Send("PATCH", "orders/not-a-uuid/status", 404, dispatched: 0);
+    }
+
+    [Fact]
     public async Task Lifecycle_handles_headers_partial_query_presence_and_preconditions()
     {
         var created = await Send("POST", "orders", 201, Valid);
@@ -78,6 +85,7 @@ public sealed partial class StoreTests : IAsyncLifetime
         var path = uri.ToString();
         var tag = created.Headers.ETag!.ToString();
         var single = await Send("GET", path, 200);
+        Assert.Equal(uri, single.Content.Headers.ContentLocation);
         Assert.Equal("abc", (await single.Content.ReadFromJsonAsync<Order>())!.Reference);
         var patch = path + "/status";
         const string progress = """{"status":"in-progress","note":"ready"}""";

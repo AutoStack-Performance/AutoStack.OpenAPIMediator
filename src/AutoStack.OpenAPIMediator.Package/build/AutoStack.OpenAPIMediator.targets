@@ -5,11 +5,21 @@
     <_OpenApiMediatorOutputs>$(OpenApiMediatorGenerate.Replace(';', ','))</_OpenApiMediatorOutputs>
   </PropertyGroup>
   <ItemGroup>
-    <CompilerVisibleProperty Include="OpenApiMediatorEnabled;OpenApiMediatorValidateHandlers;_OpenApiMediatorOutputs" />
+    <CompilerVisibleProperty Include="OpenApiMediatorDeferEndpoints;PublishAot;EnableRequestDelegateGenerator" />
+    <CompilerVisibleProperty Include="OpenApiMediatorEnabled;OpenApiMediatorValidateHandlers;OpenApiMediatorFormatGeneratedCode;_OpenApiMediatorOutputs" />
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OamDocument" />
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OamName" />
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OamNamespace" />
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OamRoutePrefix" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OamEndpointNamePrefix" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OamRejectUnexpectedBody" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OamRequestHeaders" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OamResponseHeaders" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OamNamespaces" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OamOperations" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OamMessages" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OamSchemas" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OamTypes" />
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OamReference" />
     <AdditionalFiles Include="@(OpenApiMediatorReference)" OamReference="true" Condition="'$(OpenApiMediatorEnabled)' == 'true'" />
     <AdditionalFiles Include="@(OpenApiMediatorDocument)" Condition="'$(OpenApiMediatorEnabled)' == 'true'">
@@ -17,6 +27,15 @@
       <OamName>%(Name)</OamName>
       <OamNamespace>%(Namespace)</OamNamespace>
       <OamRoutePrefix>%(RoutePrefix)</OamRoutePrefix>
+      <OamEndpointNamePrefix>%(EndpointNamePrefix)</OamEndpointNamePrefix>
+      <OamRejectUnexpectedBody>%(RejectUnexpectedBody)</OamRejectUnexpectedBody>
+      <OamRequestHeaders>@(OpenApiMediatorRequestHeader->'%(Identity)|%(HandledBy)|%(Document)|%(Operation)', ',')</OamRequestHeaders>
+      <OamResponseHeaders>@(OpenApiMediatorResponseHeader->'%(Identity)|%(HandledBy)|%(Document)|%(Operation)', ',')</OamResponseHeaders>
+      <OamNamespaces>@(OpenApiMediatorNamespace->'%(Identity)|%(Commands)|%(Queries)|%(Document)', ',')</OamNamespaces>
+      <OamOperations>@(OpenApiMediatorOperation->'%(Identity)|%(Document)|%(NullableResponse)|%(Location)|%(Customize)|%(ConstrainUuidRoutes)', ',')</OamOperations>
+      <OamMessages>@(OpenApiMediatorOperation->'%(Identity)|%(Document)|%(ApplicationResult)|%(MessageNamespace)|%(MessageName)', '~')</OamMessages>
+      <OamSchemas>@(OpenApiMediatorSchemaNamespace->'%(Identity)|%(Namespace)|%(Document)', ',')</OamSchemas>
+      <OamTypes>@(OpenApiMediatorType->'%(Identity)|%(Type)|%(Document)', '~')</OamTypes>
     </AdditionalFiles>
   </ItemGroup>
   <!-- Roslyn writes current sources but leaves files from removed operations on disk.

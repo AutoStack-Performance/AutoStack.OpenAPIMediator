@@ -55,7 +55,8 @@ public sealed partial class ContractTests
         var run = Generate(spec);
         Assert.Empty(run.Diagnostics);
         var endpoint = Assert.Single(run.GeneratedSources, s => s.HintName.EndsWith("QueryEndpoint.g.cs")).SourceText.ToString();
-        Assert.Contains("RequireRole(\"manager\", \"writer\")", endpoint);
+        Assert.Contains("SchemePolicy.RequireRoles(", endpoint);
+        Assert.Contains("[\"manager\", \"writer\"]", endpoint);
         Assert.DoesNotContain("Readers", endpoint);
         Assert.DoesNotContain("AllowAnonymous()", endpoint);
     }

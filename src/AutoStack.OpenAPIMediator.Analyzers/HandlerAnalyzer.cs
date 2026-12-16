@@ -49,7 +49,7 @@ public sealed class HandlerAnalyzer : DiagnosticAnalyzer
         {
             if (part.GetSyntax(context.CancellationToken) is not TypeDeclarationSyntax declaration) continue;
             if (declaration is not RecordDeclarationSyntax || !declaration.Modifiers.Any(SyntaxKind.PartialKeyword) ||
-                declaration.ParameterList != null || declaration.Members.OfType<PropertyDeclarationSyntax>()
+                declaration.ParameterList != null && record.ParameterList != null || declaration.Members.OfType<PropertyDeclarationSyntax>()
                     .Any(p => reserved.Contains(p.Identifier.ValueText)))
                 context.ReportDiagnostic(Diagnostic.Create(Partial, declaration.Identifier.GetLocation(),
                     $"Extend {type.Name} using a partial record without redeclaring generated members."));

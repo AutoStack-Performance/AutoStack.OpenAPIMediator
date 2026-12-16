@@ -6,7 +6,7 @@ internal sealed record Header(string Wire, string Member, string Type, bool Requ
 
 internal static class HeaderEmitter
 {
-    internal static List<Header> Read(ModelPipeline models, IOpenApiResponse response, string caseName)
+    internal static List<Header> Read(ModelPipeline models, IOpenApiResponse response, string caseName, string? operationId)
     {
         var headers = new List<Header>();
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Body" };
@@ -14,6 +14,7 @@ internal static class HeaderEmitter
         {
             foreach (var h in response.Headers.OrderBy(h => h.Key, StringComparer.Ordinal))
             {
+                if (models.Run.Conventions.MiddlewareHeader(h.Key, operationId, true)) continue;
                 var member = Pascal(h.Key);
                 var json = h.Value.Content?.Count == 1 && h.Value.Content.ContainsKey("application/json");
                 var schema = json ? h.Value.Content!["application/json"].Schema : h.Value.Schema;

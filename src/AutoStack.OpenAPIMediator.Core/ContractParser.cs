@@ -51,6 +51,28 @@ public static class ContractParser
         {
             result.Document = null;
         }
+        else if (result.Document != null && text.IndexOf("additionalProperties", StringComparison.Ordinal) >= 0)
+        {
+            new OpenApiWalker(new ClosedObjects(cancellationToken)).Walk(result.Document);
+        }
         return result;
+    }
+
+    // TypeSpec emits the always-false schema {not: {}} for sealed objects.
+    // Resolve this at the reader boundary so every binding and serializer sees the same rule.
+    private sealed class ClosedObjects(CancellationToken ct) : OpenApiVisitorBase
+    {
+        public override void Visit(IOpenApiSchema schema)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (schema is not OpenApiSchema { AdditionalProperties: OpenApiSchema { Not: OpenApiSchema inner } } obj)
+                return;
+            using var output = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
+            inner.SerializeAsV31(new OpenApiJsonWriter(output));
+            if (System.Text.Json.Nodes.JsonNode.Parse(output.ToString()) is not System.Text.Json.Nodes.JsonObject { Count: 0 })
+                return;
+            obj.AdditionalProperties = null;
+            obj.AdditionalPropertiesAllowed = false;
+        }
     }
 }

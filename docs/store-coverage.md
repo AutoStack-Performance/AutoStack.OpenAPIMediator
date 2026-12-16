@@ -118,7 +118,7 @@ dotnet test tests/AutoStack.OpenAPIMediator.Generator.Tests -c Release --no-buil
 | GET /access/warehouse, /access/guest | OAuth combined with inherited writer role and anonymous override |
 | GET /access/any-user, /access/reader | Empty role override for authenticated users and replacement with reader |
 | GET /bins/{zone} | Enum route, parameter override, numeric enum query array, simple header array, parameter descriptions, deprecation, typed response headers |
-| POST /batches | Vendor JSON, date/time, URI, binary data encoded as base64, numeric formats, free JSON, nested arrays, direction-specific input/output records, default response metadata |
+| POST /batches | Vendor JSON, date/time, URI, binary data encoded as base64, numeric formats, free JSON, nested arrays, direction-specific input/output records, generated Location, middleware-owned correlation headers, default response metadata |
 | POST /tree | Recursive named schema with name override, validation paths, depth rejection and 100-error limit |
 | GET /remark | Root writer role, default parameter and explicit JSON null response |
 | POST /remark | Missing body versus present null, empty string and maximum length |

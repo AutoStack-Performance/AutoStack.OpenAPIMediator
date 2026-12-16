@@ -58,12 +58,23 @@ internal sealed class ValidationEmitter(ModelPipeline models)
             }
             {{string.Join("\n", functions)}}
             {{string.Join("\n", calls)}}
-            if (errors != null) {{(streamItem ? "throw new JsonException();" : "return global::Microsoft.AspNetCore.Http.Results.ValidationProblem(errors);")}}
+            if (errors != null) {{(streamItem ? "throw new JsonException();" : "return EndpointRegistration.ValidationError(http, errors);")}}
             """;
     }
 
     private void Validate(List<string> output, IOpenApiSchema schema, string expression, string path, string type, string depth)
     {
+        if (ModelPipeline.AnnotatedUnion(schema) is { } union)
+        {
+            Validate(output, union, expression, path, type, depth);
+            return;
+        }
+        if (schema.AllOf is { Count: 1 } && schema.AllOf[0] is OpenApiSchemaReference scalar &&
+            Kind(scalar) is JsonSchemaType.String or JsonSchemaType.Integer or JsonSchemaType.Boolean or JsonSchemaType.Number)
+        {
+            Validate(output, scalar, expression, path, type, depth);
+            return;
+        }
         var value = "v" + index++;
         var lines = new List<string>();
         void Check(string condition, string message)
@@ -119,6 +130,13 @@ internal sealed class ValidationEmitter(ModelPipeline models)
         }
         if (Kind(schema) is JsonSchemaType.Number or JsonSchemaType.Integer)
         {
+            if (schema.Enum is { Count: > 0 } && type.StartsWith("global::", StringComparison.Ordinal))
+            {
+                // The built-in enum converter accepts integers without a declared member.
+                var exclusions = schema.Enum.Where(item => item != null && !JsonNullSentinel.IsJsonNullSentinel(item))
+                    .Select(item => $"{value} != ({type.TrimEnd('?')})({item!.ToJsonString()}L)").ToArray();
+                Check(exclusions.Length == 0 ? "true" : string.Join(" && ", exclusions), "Unknown enum value.");
+            }
             if (floating) Check($"!double.IsFinite({value})", "Expected a finite number.");
             Bound(schema.Minimum, "<");
             Bound(schema.Maximum, ">");

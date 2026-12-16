@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.0-rc.3 — 2026-12-16
+
+### Added
+
+- Allow managed hosts to defer endpoint classes with `OpenApiMediatorDeferEndpoints`. Diagnose conflicts with Native AOT and generated request delegates.
+- Allow builds to skip the final whitespace pass with `OpenApiMediatorFormatGeneratedCode=false`. Formatted output remains the default.
+- Select `Endpoints;BindingMetadata` to extend ASP.NET Core discovery without embedding a full contract export. Identical terminal response constraints share one method.
+- Validate external enum wire values, inherited members, nested generic arguments and constructor selection at compile time.
+- Avoid duplicate JSON metadata for wire models replaced by direct application results. Retain explicit enum names and the types required by union converters.
+- Configure endpoint names, message namespaces, shared schemas and external types across documents. The generator diagnoses incompatible shared identities.
+- Delegate selected request and response headers to middleware while preserving their OpenAPI metadata.
+- Use the host's authenticated principal, opt into strict identity checks and require all declared roles on the same identity.
+- Customize endpoint registration, message construction, dispatch and results through typed partial methods. Enable 404 mapping for nullable queries and automatic Location headers for created resources per operation.
+- Configure validation error handling, unexpected body rejection and route constraints. Export generated metadata alongside ASP.NET Core's independently discovered endpoints.
+
+### Changed
+
+- Handle closed object schemas emitted by TypeSpec, annotated union references, enum constraints and discriminator metadata. See the [configuration guide](docs/configuration.md) for the opt-in conventions.
+
 ## 1.0.0-rc.2 — 2026-12-15
 
 ### Added

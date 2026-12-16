@@ -6,6 +6,9 @@ internal static class SchemePolicyEmitter
     internal static string Registration(string name) => $$"""
         public sealed class ApplicationTokenOptions
         {
+            public global::AutoStack.OpenAPIMediator.Generated.RoleMatch RoleMatch { get; set; }
+            public bool UseHostAuthentication { get; set; }
+            public bool StrictIdentityClaims { get; set; }
             public bool AllowApplicationTokens { get; set; }
             public string IdentityTypeClaim { get; set; } = "idtyp";
             public string ApplicationIdentityType { get; set; } = "app";
@@ -18,7 +21,10 @@ internal static class SchemePolicyEmitter
             global::System.ArgumentNullException.ThrowIfNull(configure);
             var options = new ApplicationTokenOptions();
             configure(options);
-            if (options.AllowApplicationTokens)
+            if (!global::System.Enum.IsDefined(options.RoleMatch))
+                throw new global::System.ArgumentOutOfRangeException(nameof(options.RoleMatch));
+            if (options.AllowApplicationTokens || options.StrictIdentityClaims || options.UseHostAuthentication ||
+                options.RoleMatch != global::AutoStack.OpenAPIMediator.Generated.RoleMatch.Any)
             {
                 global::System.ArgumentException.ThrowIfNullOrWhiteSpace(options.IdentityTypeClaim);
                 global::System.ArgumentException.ThrowIfNullOrWhiteSpace(options.ApplicationIdentityType);
@@ -27,7 +33,8 @@ internal static class SchemePolicyEmitter
                     throw new global::System.ArgumentException("Application and user identity types must differ.", nameof(configure));
                 services.AddKeyedSingleton(serviceKey: typeof({{name}}EndpointRegistration),
                     new global::AutoStack.OpenAPIMediator.Generated.SchemePolicy.ApplicationTokens(
-                        options.IdentityTypeClaim, options.ApplicationIdentityType, options.UserIdentityType));
+                        options.IdentityTypeClaim, options.ApplicationIdentityType, options.UserIdentityType,
+                        options.AllowApplicationTokens, options.StrictIdentityClaims, options.UseHostAuthentication, options.RoleMatch));
             }
             services.AddAuthorization();
             return services;
@@ -47,24 +54,44 @@ internal static class SchemePolicyEmitter
 
         namespace AutoStack.OpenAPIMediator.Generated;
 
+        public enum RoleMatch { Any, All }
         public sealed record SchemeRequirement(string Scheme, bool UsesScopes, string[] Values);
         public sealed record SecurityMetadata(SchemeRequirement[][] Alternatives, bool Optional, string[] Roles, string? Policy);
 
         internal static class SchemePolicy
         {
-            internal sealed record ApplicationTokens(string IdentityTypeClaim, string ApplicationIdentityType, string UserIdentityType);
+            internal sealed record ApplicationTokens(string IdentityTypeClaim, string ApplicationIdentityType, string UserIdentityType,
+                bool AllowApplicationTokens, bool StrictIdentityClaims, bool UseHostAuthentication, RoleMatch RoleMatch);
             internal sealed record Access(string Scheme, bool OAuth, string[] Values);
 
-            internal static AuthorizationPolicyBuilder RequireScope(this AuthorizationPolicyBuilder policy, Type document, params string[] scopes)
-                => policy.RequireOpenApiSecurity(document, [[new(policy.AuthenticationSchemes.Single(), true, scopes)]], false, false, null, []);
+            internal static AuthorizationPolicyBuilder RequireRoles(AuthorizationPolicyBuilder policy,
+                Type document, IServiceProvider services, string[] roles)
+            {
+                var tokens = services.GetKeyedService<ApplicationTokens>(document);
+                if (tokens == null) return policy.RequireRole(roles);
+                return policy.RequireAssertion(context => context.User.Identities.Any(identity =>
+                    identity.IsAuthenticated && HasRoles(identity, roles, tokens) &&
+                    Matches(identity, new Access("", true, []), roles, tokens)));
+            }
+
+            internal static AuthorizationPolicyBuilder RequireScope(this AuthorizationPolicyBuilder policy, Type document, IServiceProvider services, params string[] scopes)
+                => policy.RequireOpenApiSecurity(document, services, [[new(policy.AuthenticationSchemes.Single(), true, scopes)]], false, false, null, []);
 
             internal static AuthorizationPolicyBuilder RequireOpenApiSecurity(this AuthorizationPolicyBuilder policy,
-                Type document, Access[][] alternatives, bool optional, bool applyHostPolicy, string? policyName, string[] roles)
+                Type document, IServiceProvider services, Access[][] alternatives, bool optional, bool applyHostPolicy, string? policyName, string[] roles)
             {
+                var tokens = services.GetKeyedService<ApplicationTokens>(document);
+                var host = tokens?.UseHostAuthentication == true;
+                if (host)
+                {
+                    // One host identity cannot establish independent authentication for multiple schemes.
+                    if (policy.AuthenticationSchemes.Count != 1 || alternatives.Any(group => group.Length != 1 || !group[0].OAuth))
+                        throw new InvalidOperationException("Host authentication requires a single OAuth2 or OpenID Connect scheme.");
+                    policy.AuthenticationSchemes.Clear();
+                }
                 return policy.RequireAssertion(async context =>
                 {
                     if (context.Resource is not HttpContext http) return false;
-                    var tokens = http.RequestServices.GetKeyedService<ApplicationTokens>(document);
                     foreach (var group in alternatives)
                     {
                         // ASP.NET combines successful authentication results. Match each
@@ -81,10 +108,11 @@ internal static class SchemePolicyEmitter
                         }
                         foreach (var access in group)
                         {
-                            var ticket = await http.AuthenticateAsync(access.Scheme);
-                            var identities = ticket.Principal?.Identities.Where(identity =>
+                            var ticket = host ? null : await http.AuthenticateAsync(access.Scheme);
+                            var principal = host ? http.User : ticket?.Principal;
+                            var identities = principal?.Identities.Where(identity =>
                                 identity.IsAuthenticated && Matches(identity, access, roles, tokens)).ToArray();
-                            if (!ticket.Succeeded || identities is not { Length: > 0 })
+                            if ((!host && ticket?.Succeeded != true) || identities is not { Length: > 0 })
                             {
                                 candidate = null;
                                 break;
@@ -94,7 +122,7 @@ internal static class SchemePolicyEmitter
                                 policyUser.AddIdentities(identities);
                         }
                         // Roles must belong to this complete alternative, never the merged request principal.
-                        if (candidate == null || (roles.Length > 0 && !roles.Any(candidate.IsInRole))) continue;
+                        if (candidate == null || (roles.Length > 0 && !candidate.Identities.Any(id => HasRoles(id, roles, tokens)))) continue;
                         if (extra != null)
                         {
                             if (!policyUser.Identities.Any()) continue;
@@ -107,7 +135,7 @@ internal static class SchemePolicyEmitter
                             }
                             finally { http.User = original; }
                         }
-                        http.User = candidate;
+                        if (!host) http.User = candidate;
                         return true;
                     }
                     if (!optional) return false;
@@ -119,22 +147,29 @@ internal static class SchemePolicyEmitter
             private static bool IsScope(Claim claim) =>
                 claim.Type is "scope" or "scp" or "http://schemas.microsoft.com/identity/claims/scope";
 
+            private static bool HasRoles(ClaimsIdentity identity, string[] roles, ApplicationTokens? tokens)
+            {
+                bool HasRole(string role) => identity.HasClaim(identity.RoleClaimType, role);
+                return tokens?.RoleMatch == RoleMatch.All ? roles.All(HasRole) : roles.Any(HasRole);
+            }
+
             private static bool Matches(ClaimsIdentity identity, Access access, string[] roles, ApplicationTokens? tokens)
             {
                 bool HasRole(string role) => identity.HasClaim(identity.RoleClaimType, role);
                 if (!access.OAuth)
                     return roles.Length > 0 && access.Values.Length > 0
-                        ? access.Values.Any(HasRole)
+                        ? HasRoles(identity, access.Values, tokens)
                         : access.Values.All(HasRole);
 
-                if (tokens != null)
+                if (tokens is { AllowApplicationTokens: true } or { StrictIdentityClaims: true })
                 {
                     // Never infer an application from missing scopes or borrow another identity's role.
                     var kinds = identity.FindAll(tokens.IdentityTypeClaim).Take(2).ToArray();
-                    if (kinds.Length > 1 || (roles.Length > 0 && !roles.Any(HasRole))) return false;
+                    if (kinds.Length > 1 || (roles.Length > 0 && !HasRoles(identity, roles, tokens))) return false;
                     var scopes = identity.Claims.Where(IsScope).Take(2).ToArray();
+                    if (tokens.StrictIdentityClaims && scopes.Any(c => c.Type != "scp")) return false;
                     if (kinds.Length == 1 && kinds[0].Value == tokens.ApplicationIdentityType)
-                        return roles.Length > 0 && scopes.Length == 0;
+                        return tokens.AllowApplicationTokens && roles.Length > 0 && scopes.Length == 0;
                     if (kinds.Length == 1 && kinds[0].Value != tokens.UserIdentityType) return false;
                     if (scopes.Length > 1) return false;
                     if (access.Values.Length == 0) return true;

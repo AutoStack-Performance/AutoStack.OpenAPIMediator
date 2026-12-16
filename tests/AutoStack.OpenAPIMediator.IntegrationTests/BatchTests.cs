@@ -24,10 +24,24 @@ public sealed partial class StoreTests
         Assert.Equal(Vendor, response.Content.Headers.ContentType!.MediaType);
         var output = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.NotEqual(Guid.Empty, output.GetProperty("id").GetGuid());
+        Assert.Equal(Warehouse + "batches/" + output.GetProperty("id").GetGuid(), response.Headers.Location?.OriginalString);
+        Assert.True(Guid.TryParseExact(Assert.Single(response.Headers.GetValues("X-Correlation-Id")), "D", out _));
         Assert.False(output.TryGetProperty("secret", out _));
         foreach (var property in JsonDocument.Parse(Batch).RootElement.EnumerateObject())
             if (property.Name != "secret")
                 Assert.True(JsonElement.DeepEquals(property.Value, output.GetProperty(property.Name)), property.Name);
+    }
+
+    [Fact]
+    public async Task Batch_correlation_is_validated_and_written_once_outside_the_application_message()
+    {
+        var id = Guid.NewGuid().ToString("D");
+        using var response = await Send("POST", Warehouse + "batches", 201, Batch, media: Vendor, correlation: id);
+        Assert.Equal(id, Assert.Single(response.Headers.GetValues("X-Correlation-Id")));
+        using var invalid = await Send("POST", Warehouse + "batches", 400, Batch, media: Vendor,
+            correlation: "invalid", dispatched: 0);
+        Assert.False(invalid.Headers.Contains("X-Correlation-Id"));
+        Assert.Single(typeof(Store.Warehouse.Commands.RegisterBatchCommand).GetProperties());
     }
 
     [Theory]

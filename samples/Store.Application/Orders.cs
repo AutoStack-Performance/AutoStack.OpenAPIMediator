@@ -25,9 +25,9 @@ public sealed class Orders
         lock (gate) return records.Values.Select(r => r.Value).OrderBy(o => o.Reference, StringComparer.Ordinal).ToArray();
     }
 
-    internal Order Find(Guid id)
+    internal Order? Find(Guid id)
     {
-        lock (gate) return records[id].Value;
+        lock (gate) return records.TryGetValue(id, out var item) ? item.Value : null;
     }
 
     private static string Version() => $"\"{Guid.NewGuid():N}\"";

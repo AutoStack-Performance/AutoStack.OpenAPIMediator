@@ -4,12 +4,12 @@ using Store.Queries;
 
 namespace Store.Application;
 
-public sealed class GetOrderHandler(Orders orders) : IQueryHandler<GetOrderQuery, Order>
+public sealed class GetOrderHandler(Orders orders) : IQueryHandler<GetOrderQuery, Order?>
 {
-    public ValueTask<Order> Handle(GetOrderQuery query, CancellationToken ct)
+    public ValueTask<Order?> Handle(GetOrderQuery query, CancellationToken ct)
     {
         orders.Enter(ct);
-        return new(orders.Find(query.OrderId));
+        return new(orders.Find(query.Id));
     }
 }
 

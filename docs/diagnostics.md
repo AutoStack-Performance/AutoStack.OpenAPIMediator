@@ -39,7 +39,7 @@ Start with the first error at the contract or the handwritten symbol. A failed c
 
 | Code | Cause or example | Resolution |
 | --- | --- | --- |
-| OAM200 | A schema lacks a usable type or array items. | Describe its shape, including array item schemas. |
+| OAM200 | A schema lacks a usable type or array items, or an external CLR type conflicts with its schema. | Describe the complete shape. Check the mapped type's accessibility, constructor, member names, nullability and enum literals. |
 | OAM201 | Generated types, files or members collide. | Rename the affected schema with the name option or disambiguate conflicting properties. |
 | OAM202 | Incompatible allOf constituents. | Combine compatible object properties and resolve conflicting definitions. |
 | OAM203 | A union lacks usable, distinguishable cases. | Supply an explicit discriminator for ambiguous object cases or use distinct supported alternatives. |

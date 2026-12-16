@@ -1151,6 +1151,16 @@
     "/api/warehouse/batches": {
       "post": {
         "operationId": "RegisterBatch",
+        "parameters": [
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/vnd.store.batch+json": {
@@ -1164,6 +1174,22 @@
         "responses": {
           "201": {
             "description": "Success",
+            "headers": {
+              "Location": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                }
+              },
+              "X-Correlation-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
             "content": {
               "application/vnd.store.batch+json": {
                 "schema": {
@@ -1171,6 +1197,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Invalid correlation ID or batch"
           },
           "default": {
             "description": "Success",

@@ -5,6 +5,21 @@ namespace AutoStack.OpenAPIMediator.Generator.Emitters.Polymorphism;
 
 internal static class UnionEmitter
 {
+    private static string? Literal(IOpenApiSchema item) => item.Const ??
+        (item.Enum is { Count: 1 } && item.Enum[0] is { } value && value.GetValueKind() == System.Text.Json.JsonValueKind.String
+            ? value.GetValue<string>() : null);
+
+    private static string? Tag(IOpenApiSchema obj, string key) =>
+        obj.Required?.Contains(key) == true && obj.Properties?.TryGetValue(key, out var field) == true &&
+        Kind(field) == JsonSchemaType.String && !AllowsNull(field) ? Literal(field) : null;
+
+    internal static string? TagKey(IOpenApiSchema[] objects) =>
+        objects.Length > 1 && objects.All(o => Kind(o) == JsonSchemaType.Object)
+            ? objects[0].Required?.OrderBy(k => k, StringComparer.Ordinal)
+                .FirstOrDefault(k => objects.Select(o => Tag(o, k)).OfType<string>()
+                    .Distinct(StringComparer.Ordinal).Count() == objects.Length)
+            : null;
+
     internal static string Emit(ModelPipeline models, string name, IOpenApiSchema schema, IOpenApiSchema[] cases, bool input)
     {
         var reads = new List<string>();
@@ -38,6 +53,8 @@ internal static class UnionEmitter
                 var type = models.Named(target, child, () => RecordEmitter.Emit(models, child, target, input, name,
                     isFallback ? null : key, fallback != null && !isFallback ? tag : null));
                 if (isFallback) fallbackType = type;
+                if (fallback == null && models.Run.Wants("BindingMetadata"))
+                    models.UnionMetadata.Add((name, key, tag, type));
                 reads.Add($"{Quote(tag)} => payload.Deserialize<{type}>(Info<{type}>(options))!,");
                 writes.Add($"case {type} item: JsonSerializer.Serialize(writer, item, Info<{type}>(options)); break;");
                 types.Add($"{type} => {Quote(tag)},");
@@ -69,13 +86,14 @@ internal static class UnionEmitter
             if (strings.Length > 1)
             {
                 // Only combine UUIDs with literals outside the UUID language.
-                var literals = strings.Where(s => s.Const != null && s.Format == null).ToArray();
+                var literals = strings.Where(s => Literal(s) != null && s.Format == null).ToArray();
                 if (strings.Length != 2 || literals.Length != 1 ||
                     strings.Count(s => s.Format == "uuid" && s.Const == null && s.Enum == null) != 1 ||
-                    Guid.TryParse(literals[0].Const, out _))
+                    Guid.TryParse(Literal(literals[0]), out _))
                     throw new ContractError(203, $"Cannot distinguish string cases of {name}.");
             }
             var objects = cases.Where(c => Kind(c) == JsonSchemaType.Object).ToArray();
+            var tagKey = TagKey(objects);
             foreach (var item in cases)
             {
                 var type = models.TypeOf(item, name + "Case" + types.Count, input);
@@ -89,10 +107,16 @@ internal static class UnionEmitter
                     _ => throw new ContractError(203, $"Unsupported union case in {name}.")
                 };
                 if (token == "JsonValueKind.String" && strings.Length > 1)
-                    token += item.Const is { } literal
+                    token += Literal(item) is { } literal
                         ? $" when payload.GetString() == {Quote(literal)}"
                         : " when payload.TryGetGuid(out _)";
-                if (token == "JsonValueKind.Object" && objects.Length > 1)
+                if (token == "JsonValueKind.Object" && tagKey != null)
+                {
+                    var tag = "tag" + types.Count;
+                    token += $" when payload.TryGetProperty({Quote(tagKey)}, out var {tag}) && " +
+                        $"{tag}.ValueKind == JsonValueKind.String && {tag}.GetString() == {Quote(Tag(item, tagKey)!)}";
+                }
+                else if (token == "JsonValueKind.Object" && objects.Length > 1)
                 {
                     // Every other case must reject this required key. This proves disjointness.
                     var key = item.Required?.OrderBy(k => k, StringComparer.Ordinal).FirstOrDefault(k =>

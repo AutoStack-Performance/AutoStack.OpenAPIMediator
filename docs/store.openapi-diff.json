@@ -17,10 +17,10 @@
     "versionOnlyDifference": false,
     "counts": {
       "secured": 73,
-      "parameters": 77,
-      "responses": 190,
-      "headers": 19,
-      "shared_parameters": 77,
+      "parameters": 78,
+      "responses": 191,
+      "headers": 21,
+      "shared_parameters": 78,
       "bodies": 38
     },
     "differences": {}

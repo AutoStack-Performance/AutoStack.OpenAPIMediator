@@ -165,11 +165,25 @@ public sealed class PackageTests
 
             var project = Local("samples/Store.Application/Store.Application.csproj");
             File.WriteAllLines(project, File.ReadAllLines(project).Where(line => !line.Contains("Store.Contracts")));
+            // The combined layout owns the handwritten enum alongside the generated models.
+            var revision = Local("samples/Store.Application/OrderRevision.cs");
+            File.Copy(Local($"{contracts}/OrderRevision.cs"), revision);
             var props = Local("samples/Directory.Build.props");
-            File.WriteAllText(props, File.ReadAllText(props).Replace("Commands;Queries", "Models;Commands;Queries"));
+            File.WriteAllText(props, File.ReadAllText(props).Replace("Commands;Queries", "Models;Commands;Queries")
+                .Replace("</Project>", "<PropertyGroup><OpenApiMediatorFormatGeneratedCode>false</OpenApiMediatorFormatGeneratedCode></PropertyGroup></Project>"));
+            // Exercise the full managed HTTP suite with deferred mappings in this layout.
+            // Restore the normal Native AOT settings for the other layouts.
+            var apiProject = Local("samples/Store.Api/Store.Api.csproj");
+            var apiContents = File.ReadAllText(apiProject);
+            const string native = "<PublishAot>true</PublishAot>";
+            Assert.Contains(native, apiContents);
+            File.WriteAllText(apiProject, apiContents.Replace(native,
+                "<PublishAot>false</PublishAot><OpenApiMediatorDeferEndpoints>true</OpenApiMediatorDeferEndpoints>"));
             await Exercise();
+            File.WriteAllText(apiProject, apiContents);
 
             // Third layout: compile command and query contracts independently of the handlers.
+            File.Delete(revision);
             foreach (var kind in new[] { "Commands", "Queries" })
             {
                 workspace.CreateSubdirectory($"samples/Store.{kind}");

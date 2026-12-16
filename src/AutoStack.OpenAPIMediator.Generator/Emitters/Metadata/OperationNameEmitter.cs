@@ -13,6 +13,6 @@ internal sealed class OperationNameEmitter : IEmitter<OperationContext, Endpoint
         if (string.IsNullOrWhiteSpace(id))
             throw new InvalidOperationException("The endpoint pipeline requires a validated operation ID.");
 
-        return context with { Mapping = context.Mapping.InvokeWithString("WithName", id!) };
+        return context with { Mapping = context.Mapping.InvokeWithString("WithName", context.NamePrefix + id) };
     }
 }

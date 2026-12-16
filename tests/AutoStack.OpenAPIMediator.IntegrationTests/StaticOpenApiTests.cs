@@ -39,7 +39,8 @@ public sealed partial class StoreTests
                     item => item.Value.TryGetProperty("$id", out var id) && id.GetString() == "https://example.org/store/base-tree");
         }
         var mapped = Routes.Where(r => r.Metadata.GetMetadata<IExcludeFromDescriptionMetadata>()?.ExcludeFromDescription != true)
-            .SelectMany(r => r.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Select(m => m + " " + r.RoutePattern.RawText));
+            .SelectMany(r => r.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Select(m =>
+                m + " " + r.RoutePattern.RawText!.Replace(":guid}", "}", StringComparison.Ordinal)));
         Assert.Equal(mapped.Order(), actual.Order());
     }
 }

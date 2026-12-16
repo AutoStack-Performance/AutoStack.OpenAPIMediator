@@ -6,6 +6,31 @@ namespace AutoStack.OpenAPIMediator.IntegrationTests;
 
 public sealed partial class StoreTests
 {
+    [Theory]
+    [InlineData(-1, 400)]
+    [InlineData(0, 201)]
+    [InlineData(1, 201)]
+    [InlineData(2, 201)]
+    [InlineData(3, 400)]
+    public async Task Existing_revision_enum_preserves_numeric_members_and_rejects_undefined_values(int revision, int status)
+    {
+        using var response = await Send("POST", "orders", status,
+            $$$"""{"reference":"abc","quantity":1,"metadata":{"source":null,"revision":{{{revision}}}}}""",
+            dispatched: status == 201 ? 1 : 0);
+    }
+
+    [Fact]
+    public async Task Document_validation_hook_returns_field_errors_before_dispatch()
+    {
+        var before = Dispatches;
+        using var response = await Send("GET", "orders?limit=0", 400, dispatched: 0);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Invalid store request", body.GetProperty("title").GetString());
+        Assert.Equal("/api/v1/orders", body.GetProperty("instance").GetString());
+        Assert.True(body.GetProperty("errors").TryGetProperty("limit", out _));
+        Assert.Equal(before, Dispatches);
+    }
+
     [Fact]
     public async Task Absent_tags_are_not_serialized_as_null()
     {

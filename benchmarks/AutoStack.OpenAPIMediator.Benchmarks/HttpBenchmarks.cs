@@ -28,23 +28,31 @@ public class HttpBenchmarks
     {
         app = StoreHost.Create(["--environment", "Development", "--urls", "http://127.0.0.1:0",
             "--Logging:LogLevel:Default", "Warning"]);
-        var group = app.MapGroup("/manual").RequireAuthorization();
+        // Reading the data source finalizes endpoint conventions. Collect the
+        // generated policies before adding any of the comparison routes.
+        var summary = HeaderBenchmarks.Authorization(app, "GetSummary");
+        var orderPolicy = HeaderBenchmarks.Authorization(app, "GetOrder");
+        var search = HeaderBenchmarks.Authorization(app, "Orders_search");
+        var payment = HeaderBenchmarks.Authorization(app, "SubmitPayment");
+        var group = app.MapGroup("/manual");
         group.MapGet("/summary", async (ISender sender, CancellationToken ct) =>
-            Results.Json(await sender.Send(new GetSummaryQuery(), ct)));
+            Results.Json(await sender.Send(new GetSummaryQuery(), ct)))
+            .WithMetadata(summary);
         group.MapGet("/orders/{orderId}", async (Guid orderId, ISender sender, CancellationToken ct) =>
-            Results.Json(await sender.Send(new GetOrderQuery(orderId), ct)));
+            Results.Json(await sender.Send(new GetOrderQuery(orderId), ct)))
+            .WithMetadata(orderPolicy);
         group.MapPost("/orders/search", async (SearchOrdersRequest? input, ISender sender, CancellationToken ct) =>
         {
             if (input?.Term is { } term && (term is long count && count < 0 || term is string { Length: 0 }))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["term"] = ["Invalid term."] });
             return Results.Json(await sender.Send(new SearchOrdersQuery(input), ct));
-        });
+        }).WithMetadata(search);
         group.MapPost("/payments", async (Payment input, ISender sender, CancellationToken ct) =>
         {
             if (input is CardPayment card && card.Token.EnumerateRunes().Count() < 2)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["token"] = ["Too short."] });
             return Results.Json<Payment>(await sender.Send(new SubmitPaymentCommand(input), ct));
-        });
+        }).WithMetadata(payment);
         HeaderBenchmarks.MapComparison(app, input: false, "/manual/submissions");
         await app.StartAsync();
         client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };

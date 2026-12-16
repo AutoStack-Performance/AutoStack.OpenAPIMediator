@@ -40,7 +40,22 @@ At 1,000 operations a fresh generation took 1.61 s and a cached rerun took 8.83 
 
 ## HTTP
 
-The table records the original short run. The POST and Header baselines have since been updated to match generated authorization and query checks. The [header investigation](#header-investigation) covers request and response headers separately.
+### Matched authentication
+
+On December 16, the same short command completed 40 cases, including the following 12 loopback measurements with matching authorization metadata. Values include the client. Sampling error was wider than the small observed differences. Reproduce on dedicated hardware before making latency claims.
+
+| Scenario | Manual mean | Generated mean | Manual allocation | Generated allocation |
+| --- | ---: | ---: | ---: | ---: |
+| GET | 129.1 μs | 135.4 μs | 11.52 KB | 11.50 KB |
+| Route | 143.8 μs | 144.8 μs | 11.81 KB | 12.09 KB |
+| Header | 127.3 μs | 122.1 μs | 11.73 KB | 11.73 KB |
+| POST | 144.7 μs | 143.3 μs | 12.18 KB | 12.22 KB |
+| Polymorphic | 162.4 μs | 156.7 μs | 12.77 KB | 12.90 KB |
+| Validated | 162.1 μs | 159.9 μs | 13.25 KB | 13.41 KB |
+
+### Historical measurements
+
+The table records the original short run. Its manual GET, Route, Validated and Polymorphic endpoints used the default StoreDemo authentication scheme while generated endpoints required StoreRole. The current benchmark copies each endpoint's authorization metadata onto its manual counterpart. The POST and Header baselines also match generated query checks. The [header investigation](#header-investigation) covers request and response headers separately.
 
 Both implementations run over Kestrel loopback and use the Store handlers. The fixture checks HTTP status and the retry header before recording timings. The allocation numbers include the client and server in the benchmark process.
 

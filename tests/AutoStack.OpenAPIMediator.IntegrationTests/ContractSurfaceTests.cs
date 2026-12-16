@@ -36,7 +36,8 @@ public sealed partial class StoreTests
         Assert.Equal(id, op.Id);
         Assert.Equal(method, op.Method);
         Assert.Equal(path, op.Path);
-        Assert.Equal("/api/v1" + path, endpoint.RoutePattern.RawText);
+        var template = id == "ChangeOrderStatus" ? "/orders/{orderId:guid}/status" : path;
+        Assert.Equal("/api/v1" + template, endpoint.RoutePattern.RawText);
         Assert.Equal(method, Assert.Single(endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods));
     }
 

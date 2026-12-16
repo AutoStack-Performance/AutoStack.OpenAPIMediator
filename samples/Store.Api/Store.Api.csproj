@@ -4,6 +4,7 @@
     <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="AutoStack.OpenAPIMediator.IntegrationTests" />
     <ProjectReference Include="../Store.Application/Store.Application.csproj" />
     <PackageReference Include="Scalar.AspNetCore" />
     <EmbeddedResource Include="../../docs/store.aspnetcore.json" LogicalName="Store.OpenApi.json" />

@@ -115,6 +115,7 @@ public static class StoreHost
         }
         app.UseAuthentication();
         app.UseAuthorization();
+        app.Use(Store.Warehouse.Endpoints.BatchCorrelation.Invoke);
         app.Use(async (context, next) =>
         {
             try { await next(context); }

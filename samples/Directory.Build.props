@@ -8,10 +8,16 @@
   </PropertyGroup>
   <ItemGroup Condition="$(MSBuildProjectName.StartsWith('Store.'))">
     <OpenApiMediatorReference Include="$(MSBuildThisFileDirectory)contracts/catalog/**/*.yaml;$(MSBuildThisFileDirectory)contracts/catalog/**/*.json" />
-    <OpenApiMediatorDocument Include="$(MSBuildThisFileDirectory)contracts/catalog.openapi.yaml" Name="Catalog" Namespace="Store.Catalog" />
+    <OpenApiMediatorDocument Include="$(MSBuildThisFileDirectory)contracts/catalog.openapi.yaml" Name="Catalog" Namespace="Store.Catalog" RejectUnexpectedBody="true" />
     <OpenApiMediatorDocument Include="$(MSBuildThisFileDirectory)contracts/store.openapi.yaml" Name="Store" Namespace="Store" />
+    <OpenApiMediatorType Include="OrderInputMetadataRevision" Type="Store.Contracts.OrderRevision" Document="Store" />
+    <OpenApiMediatorOperation Include="GetOrder" Document="Store" NullableResponse="true" Customize="ConstructAsync+MessageResponse" />
+    <OpenApiMediatorOperation Include="ChangeOrderStatus" Document="Store" ConstrainUuidRoutes="true" />
     <OpenApiMediatorDocument Include="$(MSBuildThisFileDirectory)contracts/store32.openapi.yaml" Name="Exchange" Namespace="Store.Exchange" />
     <OpenApiMediatorDocument Include="$(MSBuildThisFileDirectory)contracts/warehouse.openapi.json" Name="Warehouse" Namespace="Store.Warehouse" />
+    <OpenApiMediatorOperation Include="RegisterBatch" Document="Warehouse" Location="/api/warehouse/batches/{id}" />
+    <OpenApiMediatorRequestHeader Include="X-Correlation-Id" Document="Warehouse" Operation="RegisterBatch" HandledBy="Middleware" />
+    <OpenApiMediatorResponseHeader Include="X-Correlation-Id" Document="Warehouse" Operation="RegisterBatch" HandledBy="Middleware" />
   </ItemGroup>
   <ItemGroup Condition="'$(OamPackageVersion)' != ''">
     <PackageReference Include="AutoStack.OpenAPIMediator" VersionOverride="$(OamPackageVersion)" PrivateAssets="all" />

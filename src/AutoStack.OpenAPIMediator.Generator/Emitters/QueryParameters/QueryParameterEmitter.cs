@@ -41,8 +41,10 @@ internal static class QueryParameterEmitter
         if (schema.Enum?.Count > 0)
         {
             if (!schema.Enum.Any(v => v?.ToJsonString() == json)) throw new ContractError(110, $"Invalid default for {wire}.");
-            return type.TrimEnd('?') + "." + (Kind(schema) == JsonSchemaType.Integer
-                ? "Value" + json.Replace("-", "Minus") : Pascal(node.GetValue<string>()));
+            bool numeric = Kind(schema) is JsonSchemaType.Integer or JsonSchemaType.Number;
+            if (numeric && type.StartsWith("global::", StringComparison.Ordinal))
+                return $"({type.TrimEnd('?')})({json}L)";
+            return type.TrimEnd('?') + "." + Enums.EnumEmitter.Member(numeric ? json : node.GetValue<string>(), numeric);
         }
         return (type, node.GetValueKind()) switch
         {
