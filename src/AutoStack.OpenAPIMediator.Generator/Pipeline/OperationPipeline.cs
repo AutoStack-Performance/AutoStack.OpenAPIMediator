@@ -44,7 +44,7 @@ internal sealed class OperationPipeline(DocumentPipeline run, ModelPipeline mode
         var messageResponse = run.Conventions.Customize(id, "MessageResponse");
         var customResponse = run.Conventions.Customize(id, "Response");
         var directApplicationBody = applicationResult != null && !messageResponse && !customResponse;
-        var wireResult = responses.Declare(query, directApplicationBody);
+        var wireResult = responses.Declare(parameters, directApplicationBody);
         var responseType = applicationResult == null ? wireResult : "global::" + applicationResult;
         var messageKind = responses.Streaming ? "Stream" + kind : kind;
         var signature = construct ? "custom" : "bound:" + string.Join("|", parameters.Select(p => $"{p.Type} {p.Name}={p.Default}"));

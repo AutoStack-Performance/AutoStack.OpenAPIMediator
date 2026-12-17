@@ -1,6 +1,7 @@
 using AutoStack.OpenAPIMediator.Generator.Emitters.Xml;
 using AutoStack.OpenAPIMediator.Generator.Emitters.Streaming;
 using System.Net;
+using AutoStack.OpenAPIMediator.Generator.Emitters.Parameters;
 using AutoStack.OpenAPIMediator.Generator.Emitters.Headers;
 using AutoStack.OpenAPIMediator.Generator.Emitters.RequestBody;
 using AutoStack.OpenAPIMediator.Generator.Emitters.Serialization;
@@ -25,7 +26,7 @@ internal sealed class ResponseEmitter(ModelPipeline models, string name, OpenApi
 
     private bool nullable;
     private string? location;
-    internal string Declare(bool query, bool directApplicationBody)
+    internal string Declare(List<Binding> parameters, bool directApplicationBody)
     {
         if (operation.Responses == null) throw new ContractError(109, "Missing responses.");
         foreach (var pair in operation.Responses.OrderBy(r => r.Key, StringComparer.Ordinal))
@@ -112,7 +113,7 @@ internal sealed class ResponseEmitter(ModelPipeline models, string name, OpenApi
         }
         var conventions = models.Run.Conventions;
         var id = operation.OperationId!;
-        if (query && bool.TryParse(conventions.Operation(id, 2), out var enabled) && enabled &&
+        if (bool.TryParse(conventions.Operation(id, 2), out var enabled) && enabled &&
             operation.Responses!.ContainsKey("404"))
         {
             if (successes.Count != 1 || successes[0] is not { Wrapped: false, Type: { } directType, Media: { } json } ||
@@ -122,23 +123,15 @@ internal sealed class ResponseEmitter(ModelPipeline models, string name, OpenApi
         }
         if (conventions.Operation(id, 3) is { } template)
         {
-            if (conventions.Customize(id, "Response"))
+            if (conventions.Customize(id, "Response") || conventions.Customize(id, "MessageResponse"))
                 throw new ContractError(106, $"Select either Location or a custom response on {id}.");
             if (successes.Count != 1 || successes[0] is not { Status: 201, Media: { } mediaType, Type: { } bodyType } ||
                 !RequestBodyEmitter.IsJson(mediaType) || bodyType.EndsWith("?", StringComparison.Ordinal) ||
                 successes[0].Headers.Count != 1 || !successes[0].Headers[0].Wire.Equals("Location", StringComparison.OrdinalIgnoreCase))
                 throw new ContractError(106, $"Location requires a JSON 201 with a Location header on {id}.");
-            var match = System.Text.RegularExpressions.Regex.Match(template, @"\A(/[a-zA-Z0-9._~/-]*/?)\{([a-zA-Z0-9_]+)\}\z");
-            var prefix = match.Groups[1].Value;
-            var wire = match.Groups[2].Value;
             var schema = operation.Responses!["201"].Content![mediaType].Schema!;
-            if (!match.Success || prefix.Contains("//") || !prefix.EndsWith("/", StringComparison.Ordinal) ||
-                prefix.Split('/').Any(part => part is "." or "..") || schema.Required?.Contains(wire) != true ||
-                schema.Properties?.TryGetValue(wire, out var member) != true || AllowsNull(member) ||
-                Kind(member) is not (JsonSchemaType.Integer or JsonSchemaType.String) || member.Enum?.Count > 0)
-                throw new ContractError(106, $"Location needs a local path ending in a required identifier on {id}.");
+            location = CreatedLocation.Build(id, template, parameters, schema);
             successes[0].Headers.Clear();
-            location = $"{Quote(prefix)} + Uri.EscapeDataString(Convert.ToString(result.{Pascal(wire)}, CultureInfo.InvariantCulture)!)";
         }
         // A pure sequence can use Mediator's stream dispatch. Other handlers select a
         // typed result first so status and headers are known before enumeration.
@@ -171,6 +164,8 @@ internal sealed class ResponseEmitter(ModelPipeline models, string name, OpenApi
 
     internal void UseApplicationBody(string type)
     {
+        if (type == "global::Mediator.Unit" && successes.Count == 1 &&
+            successes[0] is { Status: 204, Type: null, Wrapped: false }) return;
         if (successes.Count != 1 || successes[0] is not
             { Status: 200 or 201, Range: false, Wrapped: false, Media: "application/json", Type: { } wire, Sequence: null } ||
             (successes[0].Status == 201 && location == null) ||

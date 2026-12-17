@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-rc.4 — 2026-12-17
+
+- Allow opt-in nullable command results to map missing resources to HTTP 404 and explicit Mediator.Unit results to return HTTP 204.
+- Support required UUID and integer path parameters, literal suffixes and a scalar identifier wrapped by a single allOf in configured 201 Location paths.
+
 ## 1.0.0-rc.3 — 2026-12-16
 
 ### Added

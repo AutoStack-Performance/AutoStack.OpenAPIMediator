@@ -393,6 +393,53 @@ public sealed partial class ContractTests
     }
 
     [Fact]
+    public void Commands_only_map_null_to_a_declared_404_when_opted_in()
+    {
+        var post = Spec.Replace("get:", "post:");
+        var spec = post.Replace("'200':", "'404': {description: Missing}\n        '200':");
+        var result = Apply(spec, "ListItems|Shop|true||", "ListItems|Shop|Domain.Item?|");
+        Assert.Empty(result.Diagnostics);
+        Assert.Contains(result.GeneratedSources, s => s.SourceText.ToString().Contains("ICommand<global::Domain.Item?>"));
+        Assert.Contains(result.GeneratedSources, s => s.SourceText.ToString().Contains("Results.NotFound()"));
+        Assert.DoesNotContain(Generate(spec).GeneratedSources, s => s.SourceText.ToString().Contains("Results.NotFound()"));
+        Reject(Apply(post, "ListItems|Shop|true||", "ListItems|Shop|Domain.Item?|"), "OAM106");
+        Reject(Apply(spec, "ListItems|Shop|true||", "ListItems|Shop|Domain.Item|"), "OAM106");
+    }
+
+    [Fact]
+    public void Explicit_unit_needs_no_response_hook_for_a_bodyless_204()
+    {
+        var spec = Spec.Substring(0, Spec.IndexOf("'200'", StringComparison.Ordinal)).Replace("get:", "post:") +
+            "'204': {description: Done}";
+        var result = Apply(spec, "ListItems|Shop|||Construct", "ListItems|Shop|Mediator.Unit|");
+        Assert.Empty(result.Diagnostics);
+        Assert.Contains(result.GeneratedSources, s => s.SourceText.ToString().Contains("StatusCode(204)"));
+        Reject(Apply(Spec, "ListItems|Shop|||", "ListItems|Shop|Mediator.Unit|"), "OAM106");
+    }
+
+    [Fact]
+    public void Created_paths_can_mix_typed_route_segments_and_a_result_id()
+    {
+        var spec = Spec.Replace("/items:", "/groups/{groupId}/items:")
+            .Replace("get:", "post:\n      parameters: [{name: groupId, in: path, required: true, schema: {type: string, format: uuid}}]")
+            .Replace("'200'", "'201'")
+            .Replace("description: Items", "description: Items\n          headers: {Location: {required: true, schema: {type: string}}}")
+            .Replace("type: array, items: {type: integer}", "type: object, required: [id], properties: {id: {allOf: [{$ref: '#/components/schemas/Id'}], format: uuid}}") +
+            "\ncomponents:\n  schemas:\n    Id: {type: string}";
+        const string settings = "ListItems|Shop||/groups/{route.groupId}/items/{id}/details|Construct";
+        var result = Apply(spec, settings, "ListItems|Shop|Domain.Item|");
+        Assert.Empty(result.Diagnostics);
+        var endpoint = Assert.Single(result.GeneratedSources, s => s.HintName.EndsWith("CommandEndpoint.g.cs")).SourceText.ToString();
+        Assert.Contains("Convert.ToString(boundGroupId", endpoint);
+        Assert.Contains("Convert.ToString(result.Id", endpoint);
+        Assert.Contains("/details", endpoint);
+        foreach (var path in new[] { "/{route.unknown}/{id}", "/{route.groupId}", "/../{id}", "/{id}//x",
+            "/{id}/{id}", "/{id}?q=x", "/{id}/.", "/%2e/{id}", "/{id}/#fragment" })
+            Reject(Apply(spec, $"ListItems|Shop||{path}|"), "OAM106");
+        Reject(Apply(spec.Replace("type: string, format: uuid", "type: string"), settings, "ListItems|Shop|Domain.Item|"), "OAM106");
+    }
+
+    [Fact]
     public void Created_location_requires_a_known_identifier()
     {
         var spec = Spec.Replace("get:", "post:").Replace("'200'", "'201'")

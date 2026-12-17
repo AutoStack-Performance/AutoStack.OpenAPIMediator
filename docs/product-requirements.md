@@ -219,6 +219,8 @@ Share validators for reused schemas. Defer allocating error collections until fa
 | Single status with handler-supplied headers | Sealed partial result containing typed header members and body when present |
 | Multiple successful statuses | Closed operation result with sealed cases per status, exhaustively mapped to HTTP |
 
+For a single JSON success and declared 404, allow commands and queries to opt into nullable results. Support an explicit Mediator.Unit for a single bodyless 204 without handler-owned headers. For 201 responses with a configured Location, allow required UUID or integer route parameters and one required scalar result identifier, including a single allOf wrapper. Escape the values as individual path segments. Reject invalid templates during compilation.
+
 For example, `CreateOrderResult(Order Body, Uri Location, string ETag)` carries a 201 response. Preserve exact header names and supplied ETag quoting. Omit absent optional headers. Reject missing required headers and invalid values before writing the response. Format invariantly and leave transport-managed headers to the server. Name status cases from standard HTTP names, using numeric suffixes where necessary.
 
 Emit error metadata for JSON models, problem details, empty, referenced and default error responses. The consumer's exception middleware handles business failures. Do not infer 404 from a nullable success body. Do not require a union of every possible error. Opt out when an operation needs unsupported handler-controlled error translation.

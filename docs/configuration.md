@@ -48,7 +48,9 @@ For an existing public enum, map the schema with `OpenApiMediatorType`. Integer 
 
 Middleware takes responsibility for reading, validating or writing its headers. They remain documented. Implement the optional static partial method `Configure(RouteHandlerBuilder endpoint)` in the generated endpoint's partial class to attach cache or other host metadata.
 
-Use `NullableResponse` for queries where a documented 404 represents a missing resource. This requires a single non-null JSON success without handler-owned headers. A declared 404 on its own leaves the response unchanged. For a 201 JSON result with a Location header, supply a local path ending in the required response property name. The endpoint escapes that identifier as one URL segment.
+Use `NullableResponse` for commands or queries where a documented 404 represents a missing resource. This requires a single non-null JSON success without handler-owned headers. A declared 404 on its own leaves the response unchanged. An explicit `ApplicationResult="Mediator.Unit"` can supply a single bodyless 204 with no handler-owned headers.
+
+For a 201 JSON result with a Location header, use a local path such as `/jobs/{route.jobId}/notes/{id}`. Exactly one placeholder names a required non-null string or integer result property. Optional `route.` placeholders refer to required UUID or integer path parameters by wire name. Literal segments can follow the identifier. The endpoint formats each value using invariant culture and escapes it as one URL segment.
 
 Use `Construct` when an application already owns a positional constructor, for example when serialized commands have durable identities. Declare its parameters on the application partial record. The generator supplies the Mediator interface and validates the wire values in a private endpoint-local `BoundRequest` before calling the required partial `CreateMessage(BoundRequest request, HttpContext http)`. See the Store GetOrder query and OrderMapping endpoint. Choose either this hook or `Message` for a given operation.
 

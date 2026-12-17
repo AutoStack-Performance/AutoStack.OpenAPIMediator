@@ -2,10 +2,10 @@
 
 Generate ASP.NET Core 11 Minimal APIs, typed models and [Mediator](https://github.com/martinothamar/Mediator) commands and queries from OpenAPI. Implement the handler in C#. Each generated endpoint binds the HTTP inputs, constructs the message, checks structural constraints, forwards request cancellation to `ISender` and maps the result back to HTTP.
 
-[Start with Hello World](docs/getting-started.md) or explore [Store](#try-store). Install [RC3 from NuGet](https://www.nuget.org/packages/AutoStack.OpenAPIMediator/1.0.0-rc.3) in the application and host projects. For development builds, use the [local package instructions](#install-a-local-build).
+[Start with Hello World](docs/getting-started.md) or explore [Store](#try-store). Install [RC4 from NuGet](https://www.nuget.org/packages/AutoStack.OpenAPIMediator/1.0.0-rc.4) in the application and host projects. For development builds, use the [local package instructions](#install-a-local-build).
 
 ```sh
-dotnet add package AutoStack.OpenAPIMediator --version 1.0.0-rc.3
+dotnet add package AutoStack.OpenAPIMediator --version 1.0.0-rc.4
 ```
 
 [Configuration and extensions](docs/configuration.md) · [Diagnostics](docs/diagnostics.md) · [Changelog and versioning](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
