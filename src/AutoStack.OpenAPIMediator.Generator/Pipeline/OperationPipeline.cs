@@ -10,7 +10,7 @@ using AutoStack.OpenAPIMediator.Generator.Finalizers;
 namespace AutoStack.OpenAPIMediator.Generator.Pipeline;
 
 internal sealed class OperationPipeline(DocumentPipeline run, ModelPipeline models, OperationContext source,
-    JsonObject options, string route)
+    JsonObject options, string prefix, string route)
 {
     internal string Message { get; private set; } = "";
 
@@ -26,7 +26,6 @@ internal sealed class OperationPipeline(DocumentPipeline run, ModelPipeline mode
         var kind = query ? "Query" : "Command";
         var folder = kind == "Query" ? "Queries" : "Commands";
         Message = name.EndsWith(kind, StringComparison.Ordinal) ? name : name + kind;
-        var messageNamespace = run.Conventions.MessageNamespace(operation, folder);
         var id = operation.OperationId!;
         var applicationResult = run.Conventions.ApplicationResult(id);
         var asyncConstruction = run.Conventions.Customize(id, "ConstructAsync");
@@ -38,29 +37,34 @@ internal sealed class OperationPipeline(DocumentPipeline run, ModelPipeline mode
         if (!declaration.EndsWith(kind, StringComparison.Ordinal))
             throw new ContractError(5, $"MessageName for {id} must end in {kind}.");
 
+        var messageNamespace = run.Conventions.MessageNamespace(operation, folder, declaration);
         var policy = AuthorizationEmitter.Resolve(source, options, run);
         var parameters = BindingEmitter.Read(source, models, name, route);
-        var responses = new ResponseEmitter(models, name, operation, source.Method.Method == "HEAD");
+        var responses = new ResponseEmitter(models, name, source, source.Method.Method == "HEAD", prefix, route, folder, messageNamespace);
         var messageResponse = run.Conventions.Customize(id, "MessageResponse");
         var customResponse = run.Conventions.Customize(id, "Response");
-        var directApplicationBody = applicationResult != null && !messageResponse && !customResponse;
-        var wireResult = responses.Declare(parameters, directApplicationBody);
+        var translate = !messageResponse && !customResponse;
+        var wireResult = responses.Declare(parameters, applicationResult != null && translate);
+        var inferred = applicationResult == null && run.Conventions.InferApplicationResults && responses.CanUseApplicationBody;
+        var inferredShared = run.Conventions.InferApplicationResults &&
+            wireResult is "global::Mediator.Unit" or "global::System.IO.Stream";
+        var shareable = applicationResult != null || inferred || inferredShared || responses.HasOutcomes;
         var responseType = applicationResult == null ? wireResult : "global::" + applicationResult;
         var messageKind = responses.Streaming ? "Stream" + kind : kind;
         var signature = construct ? "custom" : "bound:" + string.Join("|", parameters.Select(p => $"{p.Type} {p.Name}={p.Default}"));
         run.Claim(102, messageNamespace + "." + declaration,
-            applicationResult == null ? null : $"{messageKind}:{applicationResult}:{signature}");
+            shareable ? $"{messageKind}:{responseType}:{signature}" : null);
         if (messageResponse && customResponse)
             throw new ContractError(106, $"Choose either MessageResponse or Response for {id}.");
-        if (directApplicationBody)
+        if (translate && !responses.HasOutcomes && (inferred || applicationResult != null))
             responses.UseApplicationBody(responseType);
-        MessageEmitter.Emit(run, operation, parameters, folder, messageKind, declaration, responseType);
+        MessageEmitter.Emit(run, operation, parameters, folder, messageKind, declaration, responseType, shareable, messageNamespace);
         if (!run.Wants("Endpoints")) return;
         string messageName = $"{messageNamespace}.{declaration}";
         var input = new HandlerSource(source, models, "global::" + messageName, parameters, responses, policy);
-        var constrained = bool.TryParse(run.Conventions.Operation(source.Operation.OperationId!, 5), out var enabled) && enabled;
+        var constrained = run.Conventions.ConstrainUuidRoutes(operation);
         var initial = RouteEmitter.Create(source, route, run.Cancellation, run.EndpointNamePrefix, constrained);
         var context = EndpointPipeline.Handler.Execute(input, initial, run.Cancellation);
-        EndpointFinalizer.Write(run, Message, messageName, context, input, responseType);
+        EndpointFinalizer.Write(run, Message, messageName, context, input, responseType, run.Conventions.UserCacheSeconds(declaration));
     }
 }

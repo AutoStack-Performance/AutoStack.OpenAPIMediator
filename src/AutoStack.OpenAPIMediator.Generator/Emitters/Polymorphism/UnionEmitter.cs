@@ -54,7 +54,7 @@ internal static class UnionEmitter
                     isFallback ? null : key, fallback != null && !isFallback ? tag : null));
                 if (isFallback) fallbackType = type;
                 if (fallback == null && models.Run.Wants("BindingMetadata"))
-                    models.UnionMetadata.Add((name, key, tag, type));
+                    models.UnionMetadata.Add((name, key, tag, type, false));
                 reads.Add($"{Quote(tag)} => payload.Deserialize<{type}>(Info<{type}>(options))!,");
                 writes.Add($"case {type} item: JsonSerializer.Serialize(writer, item, Info<{type}>(options)); break;");
                 types.Add($"{type} => {Quote(tag)},");
@@ -97,6 +97,9 @@ internal static class UnionEmitter
             foreach (var item in cases)
             {
                 var type = models.TypeOf(item, name + "Case" + types.Count, input);
+                if (models.Run.Wants("BindingMetadata") && schema.AnyOf is { Count: > 0 } &&
+                    tagKey != null && objects.Length == cases.Length)
+                    models.UnionMetadata.Add((name, tagKey, Tag(item, tagKey)!, type, true));
                 var token = Kind(item) switch
                 {
                     JsonSchemaType.String => "JsonValueKind.String",

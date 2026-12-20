@@ -17,7 +17,7 @@ internal sealed class ModelPipeline(DocumentPipeline run)
     internal IEnumerable<KeyValuePair<string, IOpenApiSchema>> EnumModels =>
         emitted.Where(pair => pair.Value.Enum is { Count: > 0 });
     internal List<(string Name, string Wire, IOpenApiSchema Schema, bool Nullable)> MemberMetadata { get; } = [];
-    internal List<(string Parent, string Key, string Tag, string Child)> UnionMetadata { get; } = [];
+    internal List<(string Parent, string Key, string Tag, string Child, bool AnyOf)> UnionMetadata { get; } = [];
 
     internal static void CheckKeywords(IOpenApiSchema schema, string suggested)
     {
@@ -94,6 +94,19 @@ internal sealed class ModelPipeline(DocumentPipeline run)
         var choices = schema.OneOf is { Count: > 0 } ? schema.OneOf : schema.AnyOf;
         if (AnnotatedUnion(schema) is { } union)
             return TypeOf(union, name, input);
+        // Inline response properties often wrap a named object solely to carry annotations.
+        // Keep named aliases and wrappers with their own object constraints distinct.
+        if (!input && component == null && kind is 0 or JsonSchemaType.Object &&
+            schema.AllOf is { Count: 1 } && schema.AllOf[0] is OpenApiSchemaReference model &&
+            Kind(model) == JsonSchemaType.Object && model.Properties?.Count > 0 && model.Discriminator == null &&
+            model.OneOf == null && model.AnyOf == null && schema.Properties == null && schema.Required?.Count is not > 0 &&
+            schema.AdditionalProperties == null && schema.AdditionalPropertiesAllowed &&
+            schema.MinProperties == null && schema.MaxProperties == null && schema.Discriminator == null &&
+            schema.Enum == null && choices == null && schema.Format == null && Options(schema, "name")["name"] == null)
+        {
+            var referenced = TypeOf(model, name, input);
+            return AllowsNull(schema) ? run.Json.Track(Optional(referenced)) : referenced;
+        }
         // OpenAPI 3.0 uses a one-element allOf to attach annotations to a scalar reference.
         if (schema.AllOf is { Count: 1 } && schema.AllOf[0] is OpenApiSchemaReference scalar &&
             Kind(scalar) is JsonSchemaType.String or JsonSchemaType.Integer or JsonSchemaType.Boolean or JsonSchemaType.Number &&

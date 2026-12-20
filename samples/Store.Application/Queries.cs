@@ -1,3 +1,4 @@
+using Store.Sales;
 using Mediator;
 using Store.Models;
 using Store.Queries;

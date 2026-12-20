@@ -10,7 +10,7 @@ internal static class MediaChoiceEmitter
     internal static Binding Bind(OperationContext source, ModelPipeline models, string name, IOpenApiRequestBody body)
     {
         var model = name + "Input";
-        var declarations = new List<string> { $"public closed partial record {model};" };
+        var declarations = new List<string>();
         var branches = new List<string>();
         var cases = new Dictionary<string, Binding>();
         models.Run.Claim(201, models.Full(model));
@@ -28,7 +28,7 @@ internal static class MediaChoiceEmitter
             {
                 models.Run.Claim(201, models.Full(record));
                 cases.Add(models.Full(record), input);
-                declarations.Add($"public sealed partial record {record}({input.Type} Body) : {model};");
+                declarations.Add($"public sealed partial record {record}({input.Type} Body);");
             }
             else if (!input.StreamUpload || previous.Type != input.Type)
                 throw new ContractError(201, $"Duplicate input case {record}.");
@@ -52,6 +52,7 @@ internal static class MediaChoiceEmitter
                 }
                 """);
         }
+        declarations.Insert(0, $"public union {model}({string.Join(", ", cases.Keys)});");
         if (models.Run.Wants("Models")) models.Run.Add("Models", model, string.Join("\n", declarations));
         var streaming = cases.Values.Any(input => input.StreamUpload);
         var typeName = body.Required ? models.Full(model) : Optional(models.Full(model));

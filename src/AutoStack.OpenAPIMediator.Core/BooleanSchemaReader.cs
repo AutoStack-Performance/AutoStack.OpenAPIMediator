@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.OpenApi.Reader;
 using Microsoft.OpenApi.YamlReader;
-using SharpYaml.Serialization;
 
 namespace AutoStack.OpenAPIMediator.Core;
 
@@ -11,16 +10,7 @@ internal static class BooleanSchemaReader
 {
     internal static ReadResult? Retry(string input, string format, OpenApiReaderSettings settings, CancellationToken ct)
     {
-        JsonNode? root;
-        if (format == "yaml")
-        {
-            var yaml = new YamlStream();
-            using var reader = new StringReader(input);
-            yaml.Load(reader);
-            if (yaml.Documents.Count != 1) return null;
-            root = YamlConverter.ToJsonNode(yaml.Documents[0]);
-        }
-        else root = JsonNode.Parse(input);
+        var root = ContractParser.ReadSource(input, format);
         if (root is not JsonObject document || document["openapi"]?.ToString() is not { } version ||
             !(version.StartsWith("3.1.", StringComparison.Ordinal) || version.StartsWith("3.2.", StringComparison.Ordinal)))
             return null;

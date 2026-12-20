@@ -89,6 +89,7 @@ internal static class RecordEmitter
                         property.Discriminator != null || property.AllOf?.Any(s => Kind(s) is JsonSchemaType.Object or 0) == true))) check = "";
                 members.Add($$"""
                     {{Doc(property.Description)}}[JsonPropertyName({{Quote(wire)}})]
+                    {{(nullable ? "[JsonIgnore(Condition = JsonIgnoreCondition.Never)]" : "")}}
                     public required {{type}} {{member}} { get; init {{(check.Length == 0 ? ";" : "{ " + check + " field = value; }")}} }
                     """);
             }

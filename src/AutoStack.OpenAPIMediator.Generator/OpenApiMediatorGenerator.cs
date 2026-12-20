@@ -5,6 +5,7 @@ global using Microsoft.CodeAnalysis.CSharp;
 global using Microsoft.OpenApi;
 global using static AutoStack.OpenAPIMediator.Generator.Syntax.Code;
 
+using AutoStack.OpenAPIMediator.Generator.Emitters.Mediator;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 using System.Text;
@@ -19,13 +20,25 @@ public sealed class OpenApiMediatorGenerator : IIncrementalGenerator
     {
         var jwtBearer = context.CompilationProvider.Select(static (compilation, _) =>
             compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions") != null);
-        var inputs = context.AdditionalTextsProvider.Combine(context.AnalyzerConfigOptionsProvider)
+        var conventions = context.AdditionalTextsProvider.Where(AssemblyConventions.IsConfiguration)
+            .Select(static (file, ct) => AssemblyConventions.Read(file, ct));
+        context.RegisterSourceOutput(conventions, static (output, settings) =>
+        {
+            foreach (var diagnostic in settings.Diagnostics) output.ReportDiagnostic(diagnostic);
+        });
+        var configuration = conventions.Collect();
+        var inputs = context.AdditionalTextsProvider.Where(static file => !AssemblyConventions.IsConfiguration(file))
+            .Combine(context.AnalyzerConfigOptionsProvider)
             .Select(static (pair, ct) => Read(pair.Left, pair.Right, ct))
             .Where(static input => input != null).Select(static (input, _) => input!);
         var references = inputs.Collect();
+        var partials = MessagePartial.Discover(context);
         var documents = inputs.Where(static i => !i.Reference).Combine(references)
             .Select(static (pair, ct) => Bundle(pair.Left, pair.Right, ct))
-            .Select(static (input, ct) => Generate(input, ct))
+            .Combine(configuration)
+            .Select(static (pair, _) => pair.Right.Aggregate(pair.Left, static (input, settings) => settings.Apply(input)))
+            .Combine(partials)
+            .Select(static (pair, ct) => Generate(pair.Left with { Partials = pair.Right }, ct))
             .WithTrackingName("OpenApiDocuments");
 
         // A collision is reported by the claim check below. Never call AddSource twice for one hint.
@@ -35,10 +48,18 @@ public sealed class OpenApiMediatorGenerator : IIncrementalGenerator
         // Always expose serialization roots and messages to downstream generators.
         // Managed hosts can opt out of downstream endpoint discovery.
 #pragma warning disable RSEXPERIMENTAL007
+        context.RegisterPreCompilationSourceOutput(configuration.Select(static (settings, _) => settings.Length != 0),
+            static (output, enabled) =>
+            {
+                if (enabled) output.AddSource("OpenApiMediator.Attributes.g.cs", SourceText.From(AssemblyConventions.Definitions, Encoding.UTF8));
+            });
         context.RegisterPreCompilationSourceOutput(files.Where(static f => !f.RequiresJwt && !f.Deferred), static (output, file) =>
             output.AddSource(file.Hint, Format(file, output.CancellationToken)));
 #pragma warning restore RSEXPERIMENTAL007
-        context.RegisterSourceOutput(files.Where(static f => f.Deferred), static (output, file) =>
+        var dispatchHooks = DispatchHook.Discover(context);
+        var deferred = files.Where(static f => f.Deferred).Combine(dispatchHooks)
+            .Select(static (pair, ct) => DispatchHook.Bind(pair.Left, pair.Right, ct));
+        context.RegisterSourceOutput(deferred, static (output, file) =>
             output.AddSource(file.Hint, Format(file, output.CancellationToken)));
         context.RegisterSourceOutput(files.Where(static f => f.RequiresJwt).Combine(jwtBearer), static (output, pair) =>
         {
@@ -89,8 +110,9 @@ public sealed class OpenApiMediatorGenerator : IIncrementalGenerator
             && string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
         return new(file.Path, file.GetText(ct)?.ToString() ?? "", Get("Name"), Get("Namespace"), Get("RoutePrefix"), flags ?? "", reference,
             EndpointNamePrefix: Get("EndpointNamePrefix"), RequestHeaders: Get("RequestHeaders"),
-            ResponseHeaders: Get("ResponseHeaders"), Namespaces: Get("Namespaces"), Operations: Get("Operations"),
+            ResponseHeaders: Get("ResponseHeaders"), Namespaces: Get("Namespaces"), UuidRouteTags: Get("UuidRouteTags"), Operations: Get("Operations"),
             Schemas: Get("Schemas"), Types: Get("Types"), Messages: Get("Messages"),
+            InferApplicationResults: Get("InferApplicationResults"),
             RejectUnexpectedBody: Get("RejectUnexpectedBody"), FormatGeneratedCode: format?.Trim() ?? "",
             DeferEndpoints: defer?.Trim() ?? "", RequiresEarlyEndpoints: Enabled("PublishAot") || Enabled("EnableRequestDelegateGenerator"));
     }
@@ -133,8 +155,8 @@ internal sealed record Input(string Path, string Text, string Name, string Names
     bool Reference = false, string? Json = null, string? Error = null, string EndpointNamePrefix = "",
     string RequestHeaders = "", string ResponseHeaders = "", string Namespaces = "", string Operations = "", string Schemas = "",
     string Types = "", string Messages = "", string RejectUnexpectedBody = "", string FormatGeneratedCode = "",
-    string DeferEndpoints = "", bool RequiresEarlyEndpoints = false);
-internal sealed record Artifact(string Hint, string Text, bool RequiresJwt = false, bool Format = true, bool Deferred = false);
+    string DeferEndpoints = "", bool RequiresEarlyEndpoints = false, string InferApplicationResults = "", string UuidRouteTags = "", string Partials = "");
+internal sealed record Artifact(string Hint, string Text, bool RequiresJwt = false, bool Format = true, bool Deferred = false, DispatchHook? Dispatch = null);
 internal sealed record Claim(int Id, string Name, Location Location, string? Shape = null);
 internal sealed record Generation(ImmutableArray<Artifact> Files, ImmutableArray<Diagnostic> Diagnostics, ImmutableArray<Claim> Claims,
     ImmutableArray<ExternalModel> Externals);

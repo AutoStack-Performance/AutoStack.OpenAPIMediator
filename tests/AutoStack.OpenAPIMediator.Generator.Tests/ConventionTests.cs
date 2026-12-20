@@ -118,12 +118,13 @@ public sealed partial class ContractTests
         Assert.Single(result.GeneratedSources, f => f.HintName == "SharedModel.Example.Shared.SharedItem.g.cs");
     }
 
-    private static Microsoft.CodeAnalysis.GeneratorRunResult Apply(string spec, string settings, string messages = "", string rejectBody = "")
+    private static Microsoft.CodeAnalysis.GeneratorRunResult Apply(string spec, string settings, string messages = "", string rejectBody = "", string infer = "")
     {
         var config = new Config("Models,Commands,Queries,Endpoints", new()
         {
             ["build_metadata.AdditionalFiles.OamOperations"] = settings,
             ["build_metadata.AdditionalFiles.OamRejectUnexpectedBody"] = rejectBody,
+            ["build_metadata.AdditionalFiles.OamInferApplicationResults"] = infer,
             ["build_metadata.AdditionalFiles.OamMessages"] = messages
         });
         return Microsoft.CodeAnalysis.CSharp.CSharpGeneratorDriver.Create(
@@ -274,6 +275,17 @@ public sealed partial class ContractTests
         Assert.Contains("ExclusiveMinimum = \"0\"", source);
         Assert.Contains("Maximum = \"1000\"", source);
         Assert.Contains("WidthBinsUnit?", source);
+    }
+
+    [Fact]
+    public void Enum_array_metadata_fills_only_missing_items_on_the_generated_array_type()
+    {
+        var spec = Spec.Replace("items: {type: integer}", "items: {$ref: '#/components/schemas/Status'}") +
+            "\ncomponents:\n  schemas:\n    Status: {type: string, enum: [queued, done]}";
+        var result = Generate(spec, "Models,Queries,Endpoints,OpenApi");
+        Assert.Empty(result.Diagnostics);
+        var source = Assert.Single(result.GeneratedSources, s => s.HintName.Contains("BindingMetadata")).SourceText.ToString();
+        Assert.Matches(@"\.Status\[\]\) && schema\.Items == null\)\s+schema\.Items = new OpenApiSchema", source);
     }
 
     [Fact]
@@ -460,6 +472,69 @@ public sealed partial class ContractTests
         Reject(Apply(spec, "ListItems|Shop||//external/{id}|"), "OAM106");
     }
 
+    [Theory]
+    [InlineData(201, "/items/{id}", "Created")]
+    [InlineData(202, "/items/current", "Accepted")]
+    public void Nullable_location_results_guard_missing_resources(int status, string path, string factory)
+    {
+        var spec = Spec.Replace("get:", "post:").Replace("'200'", $"'404': {{description: Missing}}\n        '{status}'")
+            .Replace("description: Items", "description: Items\n          headers: {Location: {required: true, schema: {type: string}}}")
+            .Replace("type: array, items: {type: integer}", "type: object, required: [id], properties: {id: {type: integer}}");
+        var result = Apply(spec, $"ListItems|Shop|true|{path}|", "ListItems|Shop|Domain.Item?|");
+        Assert.Empty(result.Diagnostics);
+        var endpoint = Assert.Single(result.GeneratedSources, s => s.HintName.EndsWith("CommandEndpoint.g.cs")).SourceText.ToString();
+        Assert.Contains("Results.NotFound()", endpoint);
+        Assert.Contains($"TypedResults.{factory}<global::Domain.Item>", endpoint);
+        Assert.Contains(", found)", endpoint);
+        Reject(Apply(spec, "ListItems|Shop|true|//outside|", "ListItems|Shop|Domain.Item?|"), "OAM106");
+    }
+
+    [Fact]
+    public void Boolean_no_content_requires_an_explicit_not_found_response()
+    {
+        var spec = Spec.Substring(0, Spec.IndexOf("'200'", StringComparison.Ordinal)) + "'204': {description: Done}";
+        const string mapping = "ListItems|Shop|System.Boolean|";
+        Reject(Apply(spec, "ListItems|Shop|||", mapping), "OAM106");
+        var result = Apply(spec + "\n        '404': {description: Missing}", "ListItems|Shop|||", mapping);
+        Assert.Empty(result.Diagnostics);
+        var endpoint = Assert.Single(result.GeneratedSources, s => s.HintName.EndsWith("QueryEndpoint.g.cs")).SourceText.ToString();
+        Assert.Contains("if (!result)", endpoint);
+        Assert.Contains("Results.NotFound()", endpoint);
+        Assert.Contains("Results.NoContent()", endpoint);
+    }
+
+    [Fact]
+    public void Accepted_delay_is_validated_and_only_written_on_success()
+    {
+        var spec = Spec.Replace("'200'", "'404': {description: Missing}\n        '202'")
+            .Replace("description: Items", "description: Items\n          headers: {Location: {schema: {type: string}}, Retry-After: {schema: {type: integer, minimum: 1, maximum: 10}}}");
+        const string settings = "ListItems|Shop|true|/items/status|||";
+        var result = Apply(spec, settings + "2");
+        Assert.Empty(result.Diagnostics);
+        var source = Assert.Single(result.GeneratedSources, s => s.HintName.EndsWith("QueryEndpoint.g.cs")).SourceText.ToString();
+        Assert.Contains("Headers.RetryAfter = \"2\"", source);
+        Assert.True(source.IndexOf("Results.NotFound()", StringComparison.Ordinal) < source.IndexOf("Headers.RetryAfter", StringComparison.Ordinal));
+        foreach (var delay in new[] { "-1", "0", "11", "one", "1.5" })
+            Reject(Apply(spec, settings + delay), "OAM106");
+        Reject(Apply(spec.Replace("Retry-After", "Other"), settings + "2"), "OAM106");
+    }
+
+    [Fact]
+    public void Required_nullable_response_wrappers_reuse_the_referenced_object_and_keep_nulls()
+    {
+        var spec = Spec.Replace("3.1.0", "3.0.3").Replace("type: array, items: {type: integer}",
+            "type: object, required: [current], properties: {current: {type: object, nullable: true, allOf: [{$ref: '#/components/schemas/Item'}]}}") +
+            "\ncomponents:\n  schemas:\n    Item: {type: object, properties: {id: {type: integer}}}";
+        var result = Apply(spec, "ListItems|Shop|||");
+        Assert.Empty(result.Diagnostics);
+        var source = Assert.Single(result.GeneratedSources, s => s.SourceText.ToString().Contains(" Current {")).SourceText.ToString();
+        Assert.Contains(".Item? Current", source);
+        Assert.Contains("JsonIgnoreCondition.Never", source);
+        var annotated = Apply(spec.Replace("type: object, nullable: true, allOf:", "description: Current, allOf:"), "ListItems|Shop|||");
+        Assert.Empty(annotated.Diagnostics);
+        Assert.Contains(annotated.GeneratedSources, s => s.SourceText.ToString().Contains("public required global::Example.Shop.Models.Item Current"));
+    }
+
     [Fact]
     public void Typed_hooks_are_required_when_selected()
     {
@@ -545,6 +620,170 @@ public sealed partial class ContractTests
         Assert.Contains(".Status), TypeInfoPropertyName", context);
         Assert.DoesNotContain(".Envelope),", context);
         Assert.Contains(result.GeneratedSources, f => f.HintName.EndsWith(".Envelope.g.cs"));
+    }
+
+    [Fact]
+    public void Status_specific_problems_infer_outcomes_without_operation_settings()
+    {
+        var spec = OutcomeSpec.Replace("schema: {type: object}",
+            "schema: {type: object, required: [status], properties: {status: {type: integer, enum: [409]}}}");
+        var result = Apply(spec, "", infer: "true");
+        Assert.Empty(result.Diagnostics);
+        var source = string.Join("\n", result.GeneratedSources.Select(f => f.SourceText.ToString()));
+        Assert.Contains("public union ListItemsResult(", source);
+        Assert.Contains("ListItemsConflict", source);
+        Assert.DoesNotContain("ListItemsNotFound", source);
+        Reject(Apply(spec.Replace("[409]", "[410]"), "", infer: "true"), "OAM106");
+    }
+
+    [Fact]
+    public void Missing_resource_distinguishes_direct_query_and_bodyless_outcomes()
+    {
+        var query = Apply(OutcomeSpec, "", infer: "true");
+        Assert.Empty(query.Diagnostics);
+        Assert.Contains(query.GeneratedSources, f => f.SourceText.ToString().Contains("IQuery<long[]?>"));
+        var spec = Spec.Substring(0, Spec.IndexOf("'200'", StringComparison.Ordinal)).Replace("get:", "delete:") +
+            "'204': {description: Deleted}\n        '404': {description: Missing}";
+        var result = Apply(spec, "", infer: "true");
+        Assert.Empty(result.Diagnostics);
+        var source = string.Join("\n", result.GeneratedSources.Select(f => f.SourceText.ToString()));
+        Assert.Contains("public sealed record ListItemsNoContent;", source);
+        Assert.Contains("public sealed record ListItemsNotFound;", source);
+        Assert.Contains("Results.NoContent()", source);
+    }
+
+    [Theory]
+    [InlineData("201", "Created")]
+    [InlineData("202", "Accepted")]
+    public void Resource_location_and_delay_follow_the_response_contract(string status, string factory)
+    {
+        var retry = status == "202" ? ", Retry-After: {schema: {type: integer, default: 2}}" : "";
+        var spec = Spec.Replace("get:", "post:").Replace("'200'", "'404': {description: Missing, content: {application/problem+json: {schema: {type: object, required: [status], properties: {status: {type: number, enum: [404]}}}}}}\n        '" + status + "'")
+            .Replace("description: Items", "description: Items\n          headers: {Location: {schema: {type: string}}" + retry + "}")
+            .Replace("{type: array, items: {type: integer}}", "{type: object, required: [id], properties: {id: {type: integer}}}");
+        var result = Apply(spec, "", infer: "true");
+        Assert.Empty(result.Diagnostics);
+        var source = Assert.Single(result.GeneratedSources, f => f.HintName.EndsWith("CommandEndpoint.g.cs")).SourceText.ToString();
+        Assert.Contains("TypedResults." + factory, source);
+        Assert.Contains("result.Id", source);
+        Assert.Contains("Results.NotFound()", source);
+        if (status == "202") Assert.Contains("Headers.RetryAfter = \"2\"", source);
+    }
+
+    private static readonly string OutcomeSpec = Spec.Replace("'200'",
+        "'404': {description: Missing}\n        '409': {description: Conflict, content: {application/problem+json: {schema: {type: object}}}}\n        '200'");
+
+    [Fact]
+    public void Only_selected_errors_join_the_success_type()
+    {
+        var result = Apply(OutcomeSpec, "ListItems|Shop||||||409|Example.Shared", infer: "true");
+        Assert.Empty(result.Diagnostics);
+        var source = string.Join("\n", result.GeneratedSources.Select(f => f.SourceText.ToString()));
+        Assert.Contains("public union ListItemsResult(", source);
+        Assert.Contains("global::Example.Shared.ListItemsConflict", source);
+        Assert.DoesNotContain("ListItemsNotFound", source);
+        Assert.Contains("TypedResults.Ok<long[]>(success)", source);
+        var both = Apply(OutcomeSpec, "ListItems|Shop||||||409+404|");
+        Assert.Empty(both.Diagnostics);
+        Assert.Contains(both.GeneratedSources, f => f.SourceText.ToString().Contains("ListItemsNotFound"));
+        var ordinary = Apply(OutcomeSpec, "");
+        Assert.Empty(ordinary.Diagnostics);
+        Assert.DoesNotContain(ordinary.GeneratedSources, f => f.SourceText.ToString().Contains("ListItemsResult"));
+    }
+
+    [Theory]
+    [InlineData("400")]
+    [InlineData("404+404")]
+    [InlineData("404+")]
+    [InlineData("200")]
+    [InlineData("4XX")]
+    public void Outcome_status_must_be_a_distinct_documented_error(string value) =>
+        Reject(Apply(OutcomeSpec, "ListItems|Shop||||||" + value + "|"), "OAM106");
+
+    [Fact]
+    public void Outcomes_cannot_erase_other_response_requirements()
+    {
+        const string selected = "ListItems|Shop||||||409|";
+        Reject(Apply(OutcomeSpec.Replace("application/problem+json", "application/json"), selected), "OAM106");
+        Reject(Apply(OutcomeSpec.Replace("description: Conflict", "description: Conflict, headers: {X-Foo: {schema: {type: string}}}"), selected), "OAM106");
+        Reject(Apply(OutcomeSpec, "ListItems|Shop|true|||||409|"), "OAM106");
+        Reject(Apply(OutcomeSpec, "ListItems|Shop|||||||Example.Shared"), "OAM106");
+        Reject(Apply(OutcomeSpec, selected, "ListItems|Shop|Domain.Page|"), "OAM106");
+    }
+
+    [Fact]
+    public void Location_on_ok_preserves_the_success_status()
+    {
+        var spec = Spec.Replace("description: Items", "description: Items\n          headers: {Location: {schema: {type: string}}}");
+        var result = Apply(spec, "ListItems|Shop||/items/status|", infer: "true");
+        Assert.Empty(result.Diagnostics);
+        var endpoint = Assert.Single(result.GeneratedSources, f => f.HintName.EndsWith("QueryEndpoint.g.cs")).SourceText.ToString();
+        Assert.Contains("Headers.Location", endpoint);
+        Assert.Contains("TypedResults.Ok<long[]>", endpoint);
+    }
+
+    [Fact]
+    public void Inferred_results_keep_host_json_and_explicit_application_overrides()
+    {
+        var spec = Spec.Replace("'200'", "'404': {description: Missing}\n        '200'");
+        const string settings = "ListItems|Shop|true||";
+        var inferred = Apply(spec, settings, infer: "True");
+        Assert.Empty(inferred.Diagnostics);
+        var query = Assert.Single(inferred.GeneratedSources, f => f.HintName.EndsWith(".ListItemsQuery.g.cs"));
+        Assert.Contains("IQuery<long[]?>", query.SourceText.ToString());
+        var endpoint = Assert.Single(inferred.GeneratedSources, f => f.HintName.EndsWith("QueryEndpoint.g.cs")).SourceText.ToString();
+        Assert.Contains("TypedResults.Ok<long[]>(found)", endpoint);
+        Assert.Contains("Results.NotFound()", endpoint);
+        var overridden = Apply(spec, settings, "ListItems|Shop|Domain.Page?|", infer: "true");
+        Assert.Empty(overridden.Diagnostics);
+        Assert.Contains(overridden.GeneratedSources, f => f.SourceText.ToString().Contains("TypedResults.Ok<global::Domain.Page>(found)"));
+        var original = Apply(spec, settings);
+        Assert.Contains(original.GeneratedSources, f => f.SourceText.ToString().Contains("WireJson.Info<long[]>()"));
+        Reject(Apply(spec, settings, infer: "yes"), "OAM005");
+    }
+
+    [Fact]
+    public void Inference_keeps_accepted_location_and_retry_after()
+    {
+        var spec = Spec.Replace("'200'", "'202'")
+            .Replace("description: Items", "description: Items\n          headers: {Location: {schema: {type: string}}, Retry-After: {schema: {type: integer}}}");
+        var result = Apply(spec, "ListItems|Shop||/items/status|||2", infer: "true");
+        Assert.Empty(result.Diagnostics);
+        var source = Assert.Single(result.GeneratedSources, f => f.HintName.EndsWith("QueryEndpoint.g.cs")).SourceText.ToString();
+        Assert.Contains("Headers.RetryAfter = \"2\"", source);
+        Assert.Contains("TypedResults.Accepted<long[]>", source);
+        Assert.Contains("\"/items\" + \"/status\"", source);
+    }
+
+    [Theory]
+    [InlineData("        '204': {description: Empty}\n", "")]
+    [InlineData("", "          headers: {ETag: {required: true, schema: {type: string}}}\n")]
+    public void Inference_does_not_flatten_transport_cases(string status, string header)
+    {
+        var spec = Spec.Replace("        '200'", status + "        '200'").Replace("          content:", header + "          content:");
+        var result = Apply(spec, "", infer: "true");
+        Assert.Empty(result.Diagnostics);
+        Assert.Contains(result.GeneratedSources, f => f.HintName.EndsWith("Result.g.cs"));
+        Assert.DoesNotContain(result.GeneratedSources, f => f.SourceText.ToString().Contains("TypedResults.Ok<"));
+    }
+
+    [Theory]
+    [InlineData("integer", false)]
+    [InlineData("string", true)]
+    public void Matching_inferred_message_signatures_coalesce_across_documents(string item, bool conflict)
+    {
+        var other = Spec.Replace("/items:", "/other:").Replace("ListItems", "ListOther").Replace("type: integer", $"type: {item}");
+        var config = new Config("Queries", new()
+        {
+            ["build_metadata.AdditionalFiles.OamInferApplicationResults"] = "true",
+            ["build_metadata.AdditionalFiles.OamMessages"] = "ListItems|||Example.Reads|SharedQuery~ListOther|||Example.Reads|SharedQuery"
+        });
+        var result = CSharpGeneratorDriver.Create([new OpenApiMediatorGenerator().AsSourceGenerator()],
+            [new File(Spec), new File(other, "second-store.yaml")], optionsProvider: config)
+            .RunGenerators(Compilation).GetRunResult().Results.Single();
+        if (conflict) Assert.Equal("OAM102", Assert.Single(result.Diagnostics).Id);
+        else Assert.Empty(result.Diagnostics);
+        Assert.Single(result.GeneratedSources, f => f.HintName == "SharedMessage.Example.Reads.SharedQuery.g.cs");
     }
 
     [Fact]

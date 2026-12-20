@@ -52,7 +52,7 @@ public sealed class PackageTests
                 File.Copy(Path.Combine(root.FullName, relative), Local(relative));
             }
             foreach (var file in new[] { "Directory.Build.props", "Directory.Packages.props", "global.json",
-                "samples/Directory.Build.props", "docs/store.aspnetcore.json" }) Copy(file);
+                "samples/Directory.Build.props", "samples/OpenApiMediator.cs", "docs/store.aspnetcore.json" }) Copy(file);
             foreach (var file in Directory.EnumerateFiles(Path.Combine(root.FullName, "samples/contracts"), "*", SearchOption.AllDirectories))
                 Copy(Path.GetRelativePath(root.FullName, file));
             const string suite = "tests/" + Id + ".IntegrationTests";
@@ -203,6 +203,7 @@ public sealed class PackageTests
                 <PropertyGroup><OpenApiMediatorEnabled>false</OpenApiMediatorEnabled></PropertyGroup>
                   <ItemGroup>
                     <Compile Remove="LiveQuery.cs" />
+                    <Compile Remove="../OpenApiMediator.cs" />
                     <ProjectReference Include="../Store.Queries/Store.Queries.csproj" />
                     <ProjectReference Include="../Store.Commands/Store.Commands.csproj" />
                 """));

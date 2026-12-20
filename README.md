@@ -2,10 +2,10 @@
 
 Generate ASP.NET Core 11 Minimal APIs, typed models and [Mediator](https://github.com/martinothamar/Mediator) commands and queries from OpenAPI. Implement the handler in C#. Each generated endpoint binds the HTTP inputs, constructs the message, checks structural constraints, forwards request cancellation to `ISender` and maps the result back to HTTP.
 
-[Start with Hello World](docs/getting-started.md) or explore [Store](#try-store). Install [RC4 from NuGet](https://www.nuget.org/packages/AutoStack.OpenAPIMediator/1.0.0-rc.4) in the application and host projects. For development builds, use the [local package instructions](#install-a-local-build).
+[Start with Hello World](docs/getting-started.md) or explore [Store](#try-store). Install [RC5 from NuGet](https://www.nuget.org/packages/AutoStack.OpenAPIMediator/1.0.0-rc.5) in the application and host projects. For development builds, use the [local package instructions](#install-a-local-build).
 
 ```sh
-dotnet add package AutoStack.OpenAPIMediator --version 1.0.0-rc.4
+dotnet add package AutoStack.OpenAPIMediator --version 1.0.0-rc.5
 ```
 
 [Configuration and extensions](docs/configuration.md) · [Diagnostics](docs/diagnostics.md) · [Changelog and versioning](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
@@ -134,3 +134,9 @@ dotnet run -c Release --project benchmarks/AutoStack.OpenAPIMediator.Benchmarks 
 ```
 
 For short measurements use `--job short --inProcess` with this version of BenchmarkDotNet. Fixtures measure parsing, initial generation, cached reruns and one-operation edits for 10, 100, 500 and 1,000 operations. A dry run is a functional check only.
+
+## Per-user cache convention
+
+Include query partials as OpenApiMediatorMessageSource in each generation project and use OpenApiMediator.cs for conventions. Annotate a query with `[OpenApiCacheForUser(Seconds = 30)]` from AutoStack.OpenAPIMediator. Use a positive integer literal. The early generator reads attribute syntax directly, so use the attribute name without an alias.
+
+Each affected document requires an implementation of `internal static partial void ConfigureUserCache(RouteHandlerBuilder endpoint, int seconds)` on its endpoint registration class. The host owns storage and authenticated identity variation. Never share personalized responses between users. The Store sample attaches metadata for inspection without storing responses.

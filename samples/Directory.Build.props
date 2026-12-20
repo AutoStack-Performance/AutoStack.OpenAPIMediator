@@ -12,10 +12,11 @@
     <OpenApiMediatorDocument Include="$(MSBuildThisFileDirectory)contracts/store.openapi.yaml" Name="Store" Namespace="Store" />
     <OpenApiMediatorType Include="OrderInputMetadataRevision" Type="Store.Contracts.OrderRevision" Document="Store" />
     <OpenApiMediatorOperation Include="GetOrder" Document="Store" NullableResponse="true" Customize="ConstructAsync+MessageResponse" />
-    <OpenApiMediatorOperation Include="ChangeOrderStatus" Document="Store" ConstrainUuidRoutes="true" />
+    <OpenApiMediatorMessageSource Include="$(MSBuildThisFileDirectory)Store.Application/LiveQuery.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)OpenApiMediator.cs" Link="OpenApiMediator.cs" />
     <OpenApiMediatorDocument Include="$(MSBuildThisFileDirectory)contracts/store32.openapi.yaml" Name="Exchange" Namespace="Store.Exchange" />
-    <OpenApiMediatorDocument Include="$(MSBuildThisFileDirectory)contracts/warehouse.openapi.json" Name="Warehouse" Namespace="Store.Warehouse" />
-    <OpenApiMediatorOperation Include="RegisterBatch" Document="Warehouse" Location="/api/warehouse/batches/{id}" />
+    <OpenApiMediatorDocument Include="$(MSBuildThisFileDirectory)contracts/warehouse.openapi.json" Name="Warehouse" Namespace="Store.Warehouse" InferApplicationResults="true" />
+    <OpenApiMediatorOperation Include="WriteRemark" Document="Warehouse" ErrorOutcomes="409" />
     <OpenApiMediatorRequestHeader Include="X-Correlation-Id" Document="Warehouse" Operation="RegisterBatch" HandledBy="Middleware" />
     <OpenApiMediatorResponseHeader Include="X-Correlation-Id" Document="Warehouse" Operation="RegisterBatch" HandledBy="Middleware" />
   </ItemGroup>

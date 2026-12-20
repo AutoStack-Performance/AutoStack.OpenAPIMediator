@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.0.0-rc.5 — 2026-12-20
+
+- Hide internal C# discovery inputs in Solution Explorer while preserving design-time generation.
+
+- Generate a required host cache callback for queries annotated with OpenApiCacheForUser. Validate the duration during generation.
+
+- Infer message namespaces from handwritten partial records and allow assembly defaults without tag lists.
+
+- Configure schema prefixes, message namespaces, middleware headers and UUID route tags with C# assembly attributes in OpenApiMediator.cs.
+
+- Apply UUID route constraints by OpenAPI tag and discover typed dispatch implementations in deferred endpoint classes.
+- Infer Location for related resource operations and vendor JSON responses.
+
+- Infer missing-resource results, status-specific Problem Details cases, 204 outcomes, collection Location URLs and fixed Retry-After values from response schemas when automatic inference is enabled.
+- Export tagged anyOf branches, including recursive cases, through ASP.NET Core binding metadata.
+
+- Generate native C# 15 unions for multi-case responses and media choices. Use pattern matching in place of base-record casts. Opt in to typed HTTP errors with `ErrorOutcomes` and share compatible cases with `ResultNamespace`.
+- Support Location templates on HTTP 200 and direct byte-array results for bounded binary responses.
+
+- Infer direct JSON application results from the generated response type with the document setting `InferApplicationResults`. Compatible operations can share one message and use host JSON settings without explicit CLR names.
+
+- Generate boolean 204/404 mappings and support nullable JSON creation and acceptance with Location and a fixed Retry-After delay on 202.
+- Reuse named objects under annotation-only response wrappers. Preserve required nullable values even if the host omits nulls.
+- Restore explicit nullability for untyped OpenAPI 3.0 component properties wrapping a single reference. Supply missing generated enum array item metadata to ApiExplorer.
+
 ## 1.0.0-rc.4 — 2026-12-17
 
 - Allow opt-in nullable command results to map missing resources to HTTP 404 and explicit Mediator.Unit results to return HTTP 204.

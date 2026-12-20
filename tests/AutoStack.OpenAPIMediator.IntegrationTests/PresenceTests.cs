@@ -1,11 +1,42 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using Store.Warehouse.Results;
 using Xunit;
 
 namespace AutoStack.OpenAPIMediator.IntegrationTests;
 
 public sealed partial class StoreTests
 {
+    [Fact]
+    public void Stored_outcomes_preserve_null_success_and_typed_failure()
+    {
+        WriteRemarkResult success = new WriteRemarkSuccess(null);
+        WriteRemarkResult conflict = new WriteRemarkConflict("reserved_remark");
+        var replay = JsonSerializer.Deserialize<WriteRemarkResult>(JsonSerializer.Serialize(success));
+        Assert.Null(Assert.IsType<WriteRemarkSuccess>(replay.Value).Body);
+        replay = JsonSerializer.Deserialize<WriteRemarkResult>(JsonSerializer.Serialize(conflict));
+        Assert.Equal("reserved_remark", Assert.IsType<WriteRemarkConflict>(replay.Value).Code);
+        Assert.Throws<JsonException>(() => JsonSerializer.Serialize(default(WriteRemarkResult)));
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"status":409,"body":null}""")]
+    [InlineData("""{"status":418,"body":{}}""")]
+    public void Invalid_stored_outcomes_are_rejected(string json) =>
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<WriteRemarkResult>(json));
+
+    [Fact]
+    public async Task Typed_conflict_returns_problem_details_without_the_union_envelope()
+    {
+        var response = await Send("POST", Warehouse + "remark", 409, "\"reserved\"", dispatched: 1);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        using var json = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("reserved_remark", json.RootElement.GetProperty("code").GetString());
+        Assert.Equal("The remark is reserved.", json.RootElement.GetProperty("title").GetString());
+        Assert.False(json.RootElement.TryGetProperty("body", out _));
+    }
+
     [Theory]
     [InlineData("null")]
     [InlineData("\"\"")]

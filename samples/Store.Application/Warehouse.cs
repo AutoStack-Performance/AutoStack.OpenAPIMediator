@@ -76,12 +76,14 @@ public sealed class EchoVariantHandler(Orders orders) : ICommandHandler<EchoVari
     }
 }
 
-public sealed class WriteRemarkHandler(Orders orders) : ICommandHandler<WriteRemarkCommand, string?>
+public sealed class WriteRemarkHandler(Orders orders) : ICommandHandler<WriteRemarkCommand, WriteRemarkResult>
 {
-    public ValueTask<string?> Handle(WriteRemarkCommand command, CancellationToken ct)
+    public ValueTask<WriteRemarkResult> Handle(WriteRemarkCommand command, CancellationToken ct)
     {
         orders.Enter(ct);
-        return ValueTask.FromResult(command.Input);
+        return ValueTask.FromResult<WriteRemarkResult>(command.Input == "reserved"
+            ? new WriteRemarkConflict("reserved_remark", "The remark is reserved.")
+            : new WriteRemarkSuccess(command.Input));
     }
 }
 

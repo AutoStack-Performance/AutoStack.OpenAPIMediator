@@ -1,4 +1,7 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.OpenApi.YamlReader;
+using SharpYaml.Serialization;
 using Microsoft.OpenApi;
 using Microsoft.OpenApi.Reader;
 
@@ -28,6 +31,9 @@ public static class ContractParser
                 result = BooleanSchemaReader.Retry(text, format, settings, cancellationToken)
                     ?? throw new FormatException("The OpenAPI reader rejected the document.");
             }
+            if (result.Diagnostic is { SpecificationVersion: OpenApiSpecVersion.OpenApi3_0, Errors.Count: 0 } &&
+                result.Document?.Components?.Schemas is { } schemas && text.IndexOf("nullable", StringComparison.Ordinal) >= 0)
+                RestoreNullableReferences(schemas, text, format, cancellationToken);
             if (result.Diagnostic is { SpecificationVersion: OpenApiSpecVersion.OpenApi3_2 } diagnostic32)
                 OpenApi32ReaderChecks.Check(text, format, diagnostic32, cancellationToken);
         }
@@ -56,6 +62,38 @@ public static class ContractParser
             new OpenApiWalker(new ClosedObjects(cancellationToken)).Walk(result.Document);
         }
         return result;
+    }
+
+    internal static JsonNode? ReadSource(string text, string format)
+    {
+        if (format != "yaml") return JsonNode.Parse(text);
+        using var input = new StringReader(text);
+        var yaml = new YamlStream();
+        yaml.Load(input);
+        return yaml.Documents.Count == 1 ? YamlConverter.ToJsonNode(yaml.Documents[0]) : null;
+    }
+
+    // The 3.0 reader drops nullable on an untyped allOf wrapper. TypeSpec uses
+    // these to annotate component properties. Never change the shared reference.
+    private static void RestoreNullableReferences(IEnumerable<KeyValuePair<string, IOpenApiSchema>> schemas,
+        string text, string format, CancellationToken ct)
+    {
+        JsonNode? source = null;
+        foreach (var component in schemas)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (component.Value is not OpenApiSchema { Properties: { } properties }) continue;
+            foreach (var property in properties)
+            {
+                if (property.Value is not OpenApiSchema { Type: null, AllOf: { Count: 1 } parts } wrapper ||
+                    parts[0] is not OpenApiSchemaReference { Type: { } type }) continue;
+                source ??= ReadSource(text, format);
+                if (source?["components"]?["schemas"]?[component.Key]?["properties"]?[property.Key] is JsonObject raw &&
+                    !raw.ContainsKey("type") && raw["nullable"] is JsonValue flag &&
+                    flag.TryGetValue<bool>(out var nullable) && nullable)
+                    wrapper.Type = type | JsonSchemaType.Null;
+            }
+        }
     }
 
     // TypeSpec emits the always-false schema {not: {}} for sealed objects.

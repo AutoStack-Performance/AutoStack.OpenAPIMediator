@@ -6,7 +6,7 @@ namespace AutoStack.OpenAPIMediator.Generator.Emitters.Mediator;
 internal static class MessageEmitter
 {
     internal static void Emit(DocumentPipeline run, OpenApiOperation operation, List<Binding> parameters,
-        string folder, string kind, string message, string responseType)
+        string folder, string kind, string message, string responseType, bool shareable, string messageNamespace)
     {
         var members = string.Join(",\n", parameters.Select(p =>
             $"{p.Type} {p.Name}" + (p.Default == null ? "" : " = " + p.Default)));
@@ -20,8 +20,8 @@ internal static class MessageEmitter
             run.Add(folder, message, $$"""
                 {{Doc(operation.Description ?? operation.Summary)}}
                 public sealed partial record {{message}}{{constructor}} : {{contract}};
-                """, targetNamespace: run.Conventions.MessageNamespace(operation, folder),
-                sharedMessage: run.Conventions.ApplicationResult(operation.OperationId!) != null);
+                """, targetNamespace: messageNamespace,
+                sharedMessage: shareable);
         }
     }
 }

@@ -63,7 +63,8 @@ internal static class BindingMetadataEmitter
             if (id == null || Options(source.Operation, "name", "kind", "generate", "authorization", "route", "upload")["generate"]?.GetValue<bool>() == false)
                 continue;
             var lines = new List<string>();
-            var success = run.Conventions.Operation(id, 3) == null ? "200" : "201";
+            var success = run.Conventions.Operation(id, 3) == null || source.Operation.Responses?.ContainsKey("200") == true ? "200" :
+                source.Operation.Responses?.ContainsKey("202") == true ? "202" : "201";
             if (run.Conventions.ApplicationResult(id) != null &&
                 source.Operation.Responses?.TryGetValue(success, out var ok) == true &&
                 ok.Content?.TryGetValue("application/json", out var json) == true && json.Schema is { } body)
@@ -93,7 +94,13 @@ internal static class BindingMetadataEmitter
         foreach (var pair in models.EnumModels.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
             if (Schema(pair.Value) is { } constraints)
-                mappings.Add($"if (type == typeof({models.Full(pair.Key)}) || type == typeof({models.Full(pair.Key)}?)) Apply(schema, {constraints});");
+            {
+                var type = models.Full(pair.Key);
+                mappings.Add($"if (type == typeof({type}) || type == typeof({type}?)) Apply(schema, {constraints});");
+                // A custom enum converter can leave ApiExplorer without item metadata.
+                // Only fill that gap for arrays of the exact generated enum.
+                mappings.Add($"if (type == typeof({type}[]) && schema.Items == null) schema.Items = {constraints};");
+            }
         }
         foreach (var group in models.MemberMetadata.GroupBy(m => m.Name).OrderBy(g => g.Key, StringComparer.Ordinal))
         {
@@ -106,7 +113,7 @@ internal static class BindingMetadataEmitter
         foreach (var group in models.UnionMetadata.GroupBy(m => m.Parent))
         {
             var children = group.Select(m => $"({Quote(m.Tag)}, typeof({m.Child}))");
-            unions.Add($"if (type == typeof({models.Full(group.Key)})) return DescribeUnion(schema, context, ct, {Quote(group.First().Key)}, [{string.Join(", ", children)}]);");
+            unions.Add($"if (type == typeof({models.Full(group.Key)})) return DescribeUnion(schema, context, ct, {Flag(group.First().AnyOf)}, {Quote(group.First().Key)}, [{string.Join(", ", children)}]);");
         }
         run.Add("", run.Name + "BindingMetadata", $$"""
             public static class {{run.Name}}BindingMetadata
@@ -136,29 +143,52 @@ internal static class BindingMetadataEmitter
                     return options;
                 }
 
-                private static async Task DescribeUnion(OpenApiSchema schema, OpenApiSchemaTransformerContext context,
-                    global::System.Threading.CancellationToken ct, string key, (string Tag, Type Type)[] cases)
+                private sealed record CasePath(string Id, CasePath? Parent);
+                private static readonly global::System.Threading.AsyncLocal<CasePath?> ActiveCase = new();
+                private static bool Building(string id)
                 {
-                    if (schema.OneOf is { Count: > 0 } || context.Document == null) return;
-                    schema.Type = JsonSchemaType.Object;
-                    schema.OneOf = [];
+                    for (var node = ActiveCase.Value; node != null; node = node.Parent)
+                        if (node.Id == id) return true;
+                    return false;
+                }
+
+                private static async Task DescribeUnion(OpenApiSchema schema, OpenApiSchemaTransformerContext context,
+                    global::System.Threading.CancellationToken ct, bool anyOf, string key, (string Tag, Type Type)[] cases)
+                {
+                    if (schema.OneOf is { Count: > 0 } || schema.AnyOf is { Count: > 0 } || context.Document == null) return;
+                    schema.Type = anyOf ? null : JsonSchemaType.Object;
+                    var alternatives = new List<IOpenApiSchema>();
+                    if (anyOf) schema.AnyOf = alternatives;
+                    else schema.OneOf = alternatives;
                     var mapping = new Dictionary<string, OpenApiSchemaReference>(StringComparer.Ordinal);
                     foreach (var (tag, type) in cases)
                     {
-                        var child = await context.GetOrCreateSchemaAsync(type, null, ct);
                         var id = type.FullName ?? type.Name;
-                        if (child.Properties?.TryGetValue(key, out var field) == true && field is OpenApiSchema literal)
+                        if (context.Document.Components?.Schemas?.ContainsKey(id) != true && !Building(id))
                         {
-                            literal.Enum = [global::System.Text.Json.Nodes.JsonValue.Create(tag)!];
-                            (child.Required ??= new HashSet<string>()).Add(key);
+                            // A tagged case can itself contain this union. Emit a reference on re-entry.
+                            var previous = ActiveCase.Value;
+                            ActiveCase.Value = new CasePath(id, previous);
+                            try
+                            {
+                                var child = await context.GetOrCreateSchemaAsync(type, null, ct);
+                                if (child.Properties?.TryGetValue(key, out var field) == true && field is OpenApiSchema literal)
+                                {
+                                    literal.Enum = [global::System.Text.Json.Nodes.JsonValue.Create(tag)!];
+                                    (child.Required ??= new HashSet<string>()).Add(key);
+                                }
+                                context.Document.AddComponent(id, child);
+                            }
+                            finally
+                            {
+                                ActiveCase.Value = previous;
+                            }
                         }
-                        if (context.Document.Components?.Schemas?.ContainsKey(id) != true)
-                            context.Document.AddComponent(id, child);
                         var reference = new OpenApiSchemaReference(id, context.Document);
                         mapping.Add(tag, reference);
-                        schema.OneOf.Add(reference);
+                        alternatives.Add(reference);
                     }
-                    schema.Discriminator = new OpenApiDiscriminator { PropertyName = key, Mapping = mapping };
+                    if (!anyOf) schema.Discriminator = new OpenApiDiscriminator { PropertyName = key, Mapping = mapping };
                 }
 
                 private static void Parameter(OpenApiOperation operation, string name, ParameterLocation location,

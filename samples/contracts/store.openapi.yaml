@@ -173,6 +173,7 @@ paths:
   /orders/{orderId}/status:
     patch:
       operationId: ChangeOrderStatus
+      tags: [Orders]
       x-roles: [writer]
       parameters:
         - { $ref: '#/components/parameters/OrderId' }

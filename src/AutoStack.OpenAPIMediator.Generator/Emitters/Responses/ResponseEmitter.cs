@@ -9,8 +9,10 @@ using AutoStack.OpenAPIMediator.Generator.Pipeline;
 
 namespace AutoStack.OpenAPIMediator.Generator.Emitters.Responses;
 
-internal sealed class ResponseEmitter(ModelPipeline models, string name, OpenApiOperation operation, bool head)
+internal sealed class ResponseEmitter(ModelPipeline models, string name, OperationContext source, bool head,
+    string prefix, string route, string folder, string messageNamespace)
 {
+    private readonly OpenApiOperation operation = source.Operation;
     private sealed record Case(int Status, string? Type, string? Media, List<Header> Headers, string Name, IOpenApiSchema? Xml, StreamEmitter? Sequence = null, bool Range = false)
     {
         internal bool Wrapped => Range || Headers.Count > 0;
@@ -26,6 +28,9 @@ internal sealed class ResponseEmitter(ModelPipeline models, string name, OpenApi
 
     private bool nullable;
     private string? location;
+    private string? retryAfter;
+    private OutcomeEmitter? outcomes;
+    internal bool HasOutcomes => outcomes != null;
     internal string Declare(List<Binding> parameters, bool directApplicationBody)
     {
         if (operation.Responses == null) throw new ContractError(109, "Missing responses.");
@@ -113,6 +118,64 @@ internal sealed class ResponseEmitter(ModelPipeline models, string name, OpenApi
         }
         var conventions = models.Run.Conventions;
         var id = operation.OperationId!;
+        var single = successes.Count == 1 && !successes[0].Range ? successes[0] : null;
+        var infer = conventions.InferApplicationResults && conventions.ApplicationResult(id) == null &&
+            !conventions.Customize(id, "Response") && !conventions.Customize(id, "MessageResponse") && !head;
+        var locationTemplate = conventions.Operation(id, 3);
+        var delaySeconds = conventions.Operation(id, 6);
+        var selected = conventions.Operation(id, 7);
+        if (infer && single != null)
+        {
+            var jsonBody = single.Media == "application/json" && single.Type != null;
+            if (jsonBody || single.Status == 204)
+                selected ??= ResponseInference.Outcomes(operation, jsonBody && single.Type!.EndsWith("?", StringComparison.Ordinal), single.Status == 204);
+            var hasLocation = single.Headers.Any(h => h.Wire.Equals("Location", StringComparison.OrdinalIgnoreCase));
+            if (operation.Extensions?.ContainsKey("x-location-template") == true && !hasLocation)
+                throw new ContractError(106, $"x-location-template requires Location on {id}.");
+            if (hasLocation && locationTemplate == null && single.Type != null &&
+                single.Media is { } contentType && RequestBodyEmitter.IsJson(contentType))
+            {
+                var schema = operation.Responses[single.Status.ToString(System.Globalization.CultureInfo.InvariantCulture)].Content![single.Media!].Schema;
+                locationTemplate = ResponseInference.Location(source, prefix, route, schema, single.Status, parameters);
+            }
+            if (locationTemplate != null && single.Status == 202)
+                delaySeconds ??= single.Headers.Find(h => h.Wire.Equals("Retry-After", StringComparison.OrdinalIgnoreCase))?.Schema.Default?.ToJsonString();
+        }
+        var missingResource = infer && folder == "Commands" && selected == "404" &&
+            conventions.Operation(id, 7) == null && conventions.Operation(id, 2) == null &&
+            single is { Media: "application/json", Type: { } payload } && !payload.EndsWith("?", StringComparison.Ordinal);
+        if (missingResource) selected = null;
+        if (delaySeconds is { } seconds)
+        {
+            var retry = successes.Count == 1 && successes[0].Status == 202
+                ? successes[0].Headers.Find(h => h.Wire.Equals("Retry-After", StringComparison.OrdinalIgnoreCase))
+                : null;
+            if (retry == null || retry.Json || Kind(retry.Schema) != JsonSchemaType.Integer ||
+                locationTemplate == null ||
+                !int.TryParse(seconds, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var delay) ||
+                Outside(retry.Schema.Minimum, v => delay < v) || Outside(retry.Schema.Maximum, v => delay > v) ||
+                Outside(retry.Schema.ExclusiveMinimum, v => delay <= v) || Outside(retry.Schema.ExclusiveMaximum, v => delay >= v) ||
+                retry.Schema.Enum?.Count > 0 || retry.Schema.MultipleOf != null)
+                throw new ContractError(106, $"RetryAfterSeconds requires a valid nonnegative delay, an integer Retry-After header and a configured 202 Location on {id}.");
+            retryAfter = delay.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            successes[0].Headers.Remove(retry);
+
+            static bool Outside(string? raw, Func<decimal, bool> invalid) => raw != null &&
+                (!decimal.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var value) || invalid(value));
+        }
+        if (locationTemplate is { } template)
+        {
+            if (conventions.Customize(id, "Response") || conventions.Customize(id, "MessageResponse"))
+                throw new ContractError(106, $"Select either Location or a custom response on {id}.");
+            if (successes.Count != 1 || successes[0] is not { Status: 200 or 201 or 202, Media: { } mediaType, Type: { } bodyType } ||
+                !RequestBodyEmitter.IsJson(mediaType) || bodyType.EndsWith("?", StringComparison.Ordinal) ||
+                successes[0].Headers.Count != 1 || !successes[0].Headers[0].Wire.Equals("Location", StringComparison.OrdinalIgnoreCase))
+                throw new ContractError(106, $"Location requires a JSON 200, 201 or 202 with a Location header on {id}.");
+            var schema = operation.Responses![successes[0].Status.ToString(System.Globalization.CultureInfo.InvariantCulture)].Content![mediaType].Schema!;
+            location = CreatedLocation.Build(id, template, parameters, schema, successes[0].Status == 201,
+                selected == null ? "result" : "success");
+            successes[0].Headers.Clear();
+        }
         if (bool.TryParse(conventions.Operation(id, 2), out var enabled) && enabled &&
             operation.Responses!.ContainsKey("404"))
         {
@@ -121,18 +184,36 @@ internal sealed class ResponseEmitter(ModelPipeline models, string name, OpenApi
                 throw new ContractError(106, $"NullableResponse requires one non-null JSON success on {id}.");
             nullable = true;
         }
-        if (conventions.Operation(id, 3) is { } template)
+        if (infer && selected == null && conventions.Operation(id, 2) == null &&
+            (folder == "Queries" || missingResource) && CanUseApplicationBody && operation.Responses.ContainsKey("404"))
+            nullable = true;
+        var resultNamespace = conventions.Operation(id, 8);
+        if (selected != null && resultNamespace == null && single != null)
         {
-            if (conventions.Customize(id, "Response") || conventions.Customize(id, "MessageResponse"))
-                throw new ContractError(106, $"Select either Location or a custom response on {id}.");
-            if (successes.Count != 1 || successes[0] is not { Status: 201, Media: { } mediaType, Type: { } bodyType } ||
-                !RequestBodyEmitter.IsJson(mediaType) || bodyType.EndsWith("?", StringComparison.Ordinal) ||
-                successes[0].Headers.Count != 1 || !successes[0].Headers[0].Wire.Equals("Location", StringComparison.OrdinalIgnoreCase))
-                throw new ContractError(106, $"Location requires a JSON 201 with a Location header on {id}.");
-            var schema = operation.Responses!["201"].Content![mediaType].Schema!;
-            location = CreatedLocation.Build(id, template, parameters, schema);
-            successes[0].Headers.Clear();
+            if (single.Status == 204)
+                resultNamespace = messageNamespace;
+            else if (single.Type is { } resultType && resultType.StartsWith("global::", StringComparison.Ordinal) &&
+                !resultType.StartsWith("global::" + models.Run.Namespace + ".", StringComparison.Ordinal) &&
+                !resultType.StartsWith("global::System.", StringComparison.Ordinal) && !resultType.Contains("<") && resultType.LastIndexOf('.') > 8)
+                resultNamespace = resultType.Substring(8, resultType.LastIndexOf('.') - 8);
         }
+        if (selected != null && single is { Status: 204, Wrapped: false } && infer)
+        {
+            outcomes = new OutcomeEmitter(models, name, resultNamespace!);
+            return outcomes.Declare(operation, selected, 204, "");
+        }
+        if (selected is { } statuses)
+        {
+            if (nullable || conventions.ApplicationResult(id) != null || conventions.Customize(id, "Response") ||
+                conventions.Customize(id, "MessageResponse") || successes.Count != 1 ||
+                successes[0] is not { Status: 200 or 201 or 202, Type: { } body, Media: "application/json", Wrapped: false, Sequence: null } ||
+                (successes[0].Status != 200 && location == null) || head)
+                throw new ContractError(106, $"ErrorOutcomes on {id} requires one direct JSON success with no conflicting response conventions.");
+            outcomes = new OutcomeEmitter(models, name, resultNamespace ?? models.Run.Namespace + ".Results");
+            return outcomes.Declare(operation, statuses, successes[0].Status, body);
+        }
+        if (resultNamespace != null)
+            throw new ContractError(106, $"ResultNamespace requires ErrorOutcomes on {id}.");
         // A pure sequence can use Mediator's stream dispatch. Other handlers select a
         // typed result first so status and headers are known before enumeration.
         if (successes.Count == 1 && !successes[0].Wrapped && successes[0].Sequence is { } direct)
@@ -146,32 +227,48 @@ internal sealed class ResponseEmitter(ModelPipeline models, string name, OpenApi
 
         var declarations = new List<string>();
         bool multi = successes.Count > 1;
-        if (multi) declarations.Add($"public closed partial record {ResultName};");
+        if (multi) declarations.Add($"public union {ResultName}({string.Join(", ", successes.Select(c => c.Name))});");
         foreach (var response in successes)
         {
             var properties = response.Headers.Select(h => h.Type + " " + h.Member).ToList();
             if (response.Type != null) properties.Insert(0, response.Type + " Body");
             if (response.Range) properties.Insert(0, "int StatusCode");
             var declaration = multi ? response.Name : ResultName;
-            var parent = multi ? " : " + ResultName : "";
-            declarations.Add($"public sealed partial record {declaration}({string.Join(", ", properties)}){parent};");
+            declarations.Add($"public sealed partial record {declaration}({string.Join(", ", properties)});");
         }
         if (models.Run.Wants("Models")) models.Run.Add("Results", ResultName, string.Join("\n", declarations));
         return Full(ResultName);
     }
 
+    private string? byteMedia;
+    private bool booleanNoContent;
     private string? applicationBody;
+
+    // Resolve only after removing middleware headers and applying configured
+    // success conventions. Preserve unions, JSON null, streams and custom media.
+    internal bool CanUseApplicationBody => successes.Count == 1 && successes[0] is
+        { Status: 200 or 201 or 202, Range: false, Wrapped: false, Media: "application/json", Type: { } wire, Sequence: null } &&
+        (successes[0].Status == 200 || location != null) && !wire.EndsWith("?", StringComparison.Ordinal);
 
     internal void UseApplicationBody(string type)
     {
+        if (type == "global::System.Byte[]" && successes.Count == 1 &&
+            successes[0] is { Status: 200, Type: BinaryEmitter.Type, Wrapped: false, Media: { } media })
+        {
+            byteMedia = media;
+            return;
+        }
+        if (type == "global::System.Boolean" && successes.Count == 1 &&
+            successes[0] is { Status: 204, Type: null, Wrapped: false } && operation.Responses!.ContainsKey("404"))
+        {
+            booleanNoContent = true;
+            return;
+        }
         if (type == "global::Mediator.Unit" && successes.Count == 1 &&
             successes[0] is { Status: 204, Type: null, Wrapped: false }) return;
-        if (successes.Count != 1 || successes[0] is not
-            { Status: 200 or 201, Range: false, Wrapped: false, Media: "application/json", Type: { } wire, Sequence: null } ||
-            (successes[0].Status == 201 && location == null) ||
-            wire.EndsWith("?", StringComparison.Ordinal) || nullable != type.EndsWith("?", StringComparison.Ordinal) ||
+        if (!CanUseApplicationBody || nullable != type.EndsWith("?", StringComparison.Ordinal) ||
             type == "global::Mediator.Unit")
-            throw new ContractError(106, $"An application result requires a Response hook on {operation.OperationId} unless it supplies the JSON 200 or configured Created body with matching nullability.");
+            throw new ContractError(106, $"An application result requires a Response hook on {operation.OperationId} unless it supplies the JSON 200 or configured Created or Accepted body with matching nullability.");
         applicationBody = models.Run.Json.Track(type.TrimEnd('?'));
         // The framework exporter must describe the actual application body.
         if (successIndex < 0) throw new ContractError(106, $"Missing success metadata for {operation.OperationId}.");
@@ -182,15 +279,22 @@ internal sealed class ResponseEmitter(ModelPipeline models, string name, OpenApi
 
     internal string Translate(bool upload)
     {
+        if (outcomes != null) return outcomes.Translate(location, retryAfter);
         if (stream != null) return stream.Write(checkUpload: upload);
+        if (byteMedia != null) return $"return global::Microsoft.AspNetCore.Http.Results.Bytes(result, {Quote(byteMedia)});";
+        if (booleanNoContent)
+            return "if (!result) return global::Microsoft.AspNetCore.Http.Results.NotFound();\nreturn global::Microsoft.AspNetCore.Http.Results.NoContent();";
         bool multiple = successes.Count > 1;
         var lines = new List<string>();
         if (nullable) lines.Add("if (result is not { } found) return global::Microsoft.AspNetCore.Http.Results.NotFound();");
+        if (retryAfter != null) lines.Add($"http.Response.Headers.RetryAfter = {Quote(retryAfter)};");
         if (applicationBody != null)
         {
-            lines.Add(location == null
+            var factory = successes[0].Status == 202 ? "Accepted" : "Created";
+            if (successes[0].Status == 200 && location != null) lines.Add($"http.Response.Headers.Location = {location};");
+            lines.Add(successes[0].Status == 200
                 ? $"return global::Microsoft.AspNetCore.Http.TypedResults.Ok<{applicationBody}>({(nullable ? "found" : "result")});"
-                : $"return global::Microsoft.AspNetCore.Http.TypedResults.Created<{applicationBody}>({location}, result);");
+                : $"return global::Microsoft.AspNetCore.Http.TypedResults.{factory}<{applicationBody}>({location}, {(nullable ? "found" : "result")});");
             return string.Join("\n", lines);
         }
         if (location != null) lines.Add($"http.Response.Headers.Location = {location};");

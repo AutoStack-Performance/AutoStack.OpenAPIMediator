@@ -267,6 +267,12 @@
                 "schema": { "type": "string", "nullable": true, "maxLength": 12 }
               }
             }
+          },
+          "409": {
+            "description": "The remark is reserved",
+            "content": {
+              "application/problem+json": { "schema": { "type": "object", "properties": { "code": { "type": "string" } } } }
+            }
           }
         }
       }

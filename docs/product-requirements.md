@@ -2,11 +2,23 @@
 
 ## Host integration
 
+Hide additional C# inputs used for message and convention discovery in Solution Explorer. Keep them available to Roslyn and preserve the original project items and generated source links.
+
 Support shared build conventions for tag-based message namespaces, document-specific endpoint names and header ownership. Maintain public operation IDs and middleware header documentation. Hosts can add registration metadata through endpoint partials and reuse an authenticated principal for single-scheme OAuth2 and OpenID Connect. Support strict identity checks and all-role matching while preserving existing defaults. Accept closed objects expressed with `additionalProperties: {not: {}}` and distinguish object unions by unique required string literals.
 
 **Version 1.0 target · Approved direction · December 14, 2026**
 
 This document describes the intended product. The [delivery milestones](#delivery-milestones) define the evidence required before claiming support. The sample demonstrates the development package. Package availability, passing tests and production readiness require separate verification.
+
+Allow UUID routing by document and tag with operation-level exceptions. Managed hosts using deferred endpoints can supply a typed dispatch partial directly in the endpoint class. Preserve early-output hook configuration and stream ownership.
+
+### Response conventions
+
+Infer related Location paths for same-tag operations with matching resource schema references. Keep explicit templates authoritative and preserve vendor JSON response media types.
+
+Allow a document to opt into automatic application result inference. Derive the result from the resolved success schema after applying header ownership, Location and nullable conventions. Use host JSON options for eligible direct results. Allow compatible message sharing across documents, reject conflicting signatures and preserve explicit result overrides, response hooks and specialized result cases.
+
+Allow opt-in boolean outcomes for bodyless 204 and 404. Support JSON 201 and 202 results with validated Location templates, fixed integer Retry-After delays on 202 and nullable missing resources without writing success headers on errors. Preserve required nulls, distinguish omitted fields and reuse referenced response objects when only their annotations change. Keep enum array element metadata available to ASP.NET OpenAPI without replacing existing schemas.
 
 ## Product outcome
 
@@ -165,6 +177,7 @@ Support nested arrays, typed and free-form dictionaries and recursive models. Ho
 ### Composition
 
 - For discriminated `oneOf` generate a C# 15 closed partial record parent and sealed partial cases. Preserve explicit and unambiguous implicit mappings. Use System.Text.Json metadata or a targeted converter. Emit the discriminator exactly once. Support any valid property order and reject missing, unknown or conflicting cases. Prove exactly one valid branch.
+- Generate native unions for mutually exclusive transport and request media cases. Include expected handler errors only when explicitly selected. Distinguish a successful JSON null from a missing resource and keep stored outcome tags off the wire.
 - For disjoint discriminator-free alternatives generate a native C# 15 union. Test actual ASP.NET web serializer defaults. Distinguish a numeric token from a numeric string when required. Use an explicit classifier when needed. Use structural object classification only for provably distinct shapes.
 - Flatten compatible `allOf` objects with the intersection of constraints. Reject conflicts or changes to closed-object semantics. Support nullable, literal and disjoint representable `anyOf` alternatives. Use whole-instance Draft 2020-12 validation for advanced JSON requests including overlapping anyOf, conditions, dependencies, tuples, local dynamic anchors and unevaluated fields.
 - Example targets include `public closed partial record PaymentMethod;` with sealed card and bank cases, and `public union SearchValue(long, string);`. Do not generate inheritance solely from `allOf`.
@@ -226,6 +239,10 @@ For example, `CreateOrderResult(Order Body, Uri Location, string ETag)` carries 
 Emit error metadata for JSON models, problem details, empty, referenced and default error responses. The consumer's exception middleware handles business failures. Do not infer 404 from a nullable success body. Do not require a union of every possible error. Opt out when an operation needs unsupported handler-controlled error translation.
 
 ## Compiler and package architecture
+
+Resolve message namespaces from handwritten partial records before falling back to assembly defaults. Every generating project must agree on the same message identity. Report ambiguous namespaces during compilation.
+
+Support C# assembly conventions in a dedicated OpenApiMediator.cs source file. The package must make the file available before JSON and route generation. Schema prefix ownership, message namespaces, middleware headers and UUID tags use the same validation and conflict checks as build items. A configuration edit or removal must invalidate affected output.
 
 | Project suffix under `src/AutoStack.OpenAPIMediator.*` | Responsibility |
 |---|---|

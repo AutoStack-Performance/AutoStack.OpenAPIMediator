@@ -1,3 +1,4 @@
+using Store.Sales;
 using System.Security.Cryptography;
 using System.Security.Claims;
 using System.Text;

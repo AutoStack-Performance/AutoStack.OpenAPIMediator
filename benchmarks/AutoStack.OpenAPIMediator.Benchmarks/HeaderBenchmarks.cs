@@ -69,7 +69,8 @@ public class HeaderBenchmarks
                 if (values.Count > 1 || values.Count == 1 && string.IsNullOrEmpty(values[0])) return Results.BadRequest();
                 var result = await sender.Send(new SubmitCommand(queued ?? false), ct);
                 if (result is SubmitCreated created) return Results.Json(created.Body, statusCode: 201);
-                http.Response.Headers.RetryAfter = ((SubmitAccepted)result).RetryAfter.ToString(CultureInfo.InvariantCulture);
+                if (result is not SubmitAccepted accepted) throw new InvalidOperationException();
+                http.Response.Headers.RetryAfter = accepted.RetryAfter.ToString(CultureInfo.InvariantCulture);
                 return Results.StatusCode(202);
             });
         builder.WithName("ManualHeader").WithMetadata(Authorization(endpoint));

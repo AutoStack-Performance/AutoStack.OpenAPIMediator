@@ -20,6 +20,13 @@ public sealed partial class StoreTests
         Assert.Equal(2, either.Alternatives.Length);
     }
 
+    [Fact]
+    public void User_cache_is_configured_only_on_the_annotated_query()
+    {
+        Assert.Equal(30, ByName("GetOrder").Metadata.GetMetadata<StoreEndpointRegistration.UserCache>()?.Seconds);
+        Assert.Null(ByName("CheckWarehouse").Metadata.GetMetadata<StoreEndpointRegistration.UserCache>());
+    }
+
     private RouteEndpoint ByName(string name) => Routes.Single(e =>
         e.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName == name);
 

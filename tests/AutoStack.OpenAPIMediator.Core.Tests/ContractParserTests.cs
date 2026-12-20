@@ -5,6 +5,36 @@ namespace AutoStack.OpenAPIMediator.Core.Tests;
 
 public sealed class ContractParserTests
 {
+    [Fact]
+    public void TypeSpec_single_reference_properties_keep_explicit_nullability_local()
+    {
+        var result = ContractParser.Parse("""
+            openapi: 3.0.0
+            info: { title: Store, version: "1" }
+            paths: {}
+            components:
+              schemas:
+                Platform: { type: string, enum: [first, second] }
+                Rule:
+                  type: object
+                  properties:
+                    preferred:
+                      allOf:
+                        - $ref: '#/components/schemas/Platform'
+                      nullable: true
+                    fallback:
+                      allOf:
+                        - $ref: '#/components/schemas/Platform'
+                      description: Optional only
+            """, "rules.yaml");
+        Assert.Empty(result.Diagnostic!.Errors);
+        var schemas = result.Document!.Components!.Schemas!;
+        var properties = schemas["Rule"].Properties!;
+        Assert.Equal(JsonSchemaType.String | JsonSchemaType.Null, properties["preferred"].Type);
+        Assert.False(properties["fallback"].Type?.HasFlag(JsonSchemaType.Null) == true);
+        Assert.Equal(JsonSchemaType.String, schemas["Platform"].Type);
+    }
+
     private const string Yaml = """
         openapi: 3.0.3
         info: { title: Store, version: "1" }

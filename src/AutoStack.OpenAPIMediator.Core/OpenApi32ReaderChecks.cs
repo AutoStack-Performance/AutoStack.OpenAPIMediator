@@ -1,8 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.OpenApi;
 using Microsoft.OpenApi.Reader;
-using Microsoft.OpenApi.YamlReader;
-using SharpYaml.Serialization;
 
 namespace AutoStack.OpenAPIMediator.Core;
 
@@ -17,15 +15,7 @@ internal static class OpenApi32ReaderChecks
             diagnostic.Errors.Remove(error);
 
         if (text.IndexOf("additionalOperations", StringComparison.Ordinal) < 0) return;
-        JsonNode? root;
-        if (format == "yaml")
-        {
-            using var input = new StringReader(text);
-            var yaml = new YamlStream();
-            yaml.Load(input);
-            root = YamlConverter.ToJsonNode(yaml.Documents.Single());
-        }
-        else root = JsonNode.Parse(text);
+        var root = ContractParser.ReadSource(text, format);
         if (root is not JsonObject document) return;
 
         void CheckPaths(JsonNode? paths)

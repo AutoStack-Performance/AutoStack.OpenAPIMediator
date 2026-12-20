@@ -113,7 +113,7 @@ internal sealed class DocumentPipeline(Input input, CancellationToken ct)
                 var route = Emitters.Routing.RouteEmitter.RelativePath(prefix, op.Path);
                 Claim(101, EndpointNamePrefix + op.Operation.OperationId!);
                 Claim(103, op.Method + " " + Regex.Replace((prefix + route).TrimEnd('/'), @"\{[^{}]+\}", "{}").ToLowerInvariant());
-                var call = new OperationPipeline(this, models, op, settings, route);
+                var call = new OperationPipeline(this, models, op, settings, prefix, route);
                 call.Execute();
                 Emitters.Routing.HookEmitter.Callbacks(op, models);
                 endpoints.Add(call.Message);
@@ -144,7 +144,7 @@ internal sealed class DocumentPipeline(Input input, CancellationToken ct)
     }
 
     internal void Add(string folder, string name, string source, string imports = "", bool requiresJwt = false, string? targetNamespace = null,
-        bool sharedMessage = false)
+        bool sharedMessage = false, Emitters.Mediator.DispatchHook? dispatch = null)
     {
         ct.ThrowIfCancellationRequested();
         var ns = targetNamespace ?? (folder.Length == 0 ? Namespace : Namespace + "." + folder);
@@ -169,7 +169,7 @@ internal sealed class DocumentPipeline(Input input, CancellationToken ct)
             if (sharedMessage) return;
             throw new ContractError(201, $"Conflicting generated file '{hint}'.");
         }
-        files.Add(new(hint, unit, requiresJwt, format, Deferred: DeferEndpoints && folder == "Endpoints" && !requiresJwt));
+        files.Add(new(hint, unit, requiresJwt, format, Deferred: DeferEndpoints && folder == "Endpoints" && !requiresJwt, Dispatch: dispatch));
     }
 
     internal void Claim(int id, string name, string? shape = null)
@@ -230,6 +230,8 @@ internal sealed class DocumentPipeline(Input input, CancellationToken ct)
         return "/" + prefix.Trim('/');
     }
 
+    internal bool UsesUserCache { get; set; }
+
     private void Register(OpenApiDocument document, string prefix, List<string> endpoints)
     {
         var authorization = hints.Contains(Emitters.Authorization.SchemePolicyEmitter.Source.Hint)
@@ -239,6 +241,7 @@ internal sealed class DocumentPipeline(Input input, CancellationToken ct)
             public static partial class {{Name}}EndpointRegistration
             {
                 {{authorization}}
+                {{(UsesUserCache ? "internal static partial void ConfigureUserCache(global::Microsoft.AspNetCore.Builder.RouteHandlerBuilder endpoint, int seconds);" : "")}}
                 {{Emitters.Documentation.ContractMetadataEmitter.Types}}
 
                 static partial void OnValidationError(global::Microsoft.AspNetCore.Http.HttpContext http,

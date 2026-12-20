@@ -1,3 +1,4 @@
+using Store.Sales;
 using Store.Commands;
 using Store.Queries;
 using Xunit;

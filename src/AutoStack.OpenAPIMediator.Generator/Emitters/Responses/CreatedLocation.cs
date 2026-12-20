@@ -5,7 +5,7 @@ namespace AutoStack.OpenAPIMediator.Generator.Emitters.Responses;
 
 internal static class CreatedLocation
 {
-    internal static string Build(string id, string template, List<Binding> parameters, IOpenApiSchema response)
+    internal static string Build(string id, string template, List<Binding> parameters, IOpenApiSchema response, bool requireIdentifier, string resultVariable)
     {
         if (!template.StartsWith("/", StringComparison.Ordinal)) throw Invalid(id);
         var parts = new List<string>();
@@ -40,17 +40,17 @@ internal static class CreatedLocation
                 if (Kind(scalar) is not (JsonSchemaType.Integer or JsonSchemaType.String) ||
                     scalar.Enum?.Count > 0 || AllowsNull(scalar)) throw Invalid(id);
                 hasIdentifier = true;
-                expression = "result." + Pascal(key);
+                expression = resultVariable + "." + Pascal(key);
             }
             parts.Add(Quote("/"));
             parts.Add($"Uri.EscapeDataString(Convert.ToString({expression}, CultureInfo.InvariantCulture)!)");
         }
-        if (!hasIdentifier) throw Invalid(id);
+        if (requireIdentifier && !hasIdentifier) throw Invalid(id);
         return string.Join(" + ", parts);
     }
 
     private static bool IdentifierChar(char c) => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '_';
 
     private static ContractError Invalid(string id) => new(106,
-        $"Location on {id} requires a local path with one required scalar result identifier and optional UUID or integer route segments.");
+        $"Location on {id} requires a local path with UUID or integer route segments and at most one required scalar result identifier (mandatory for 201).");
 }
