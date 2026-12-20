@@ -800,6 +800,9 @@
     },
     "/api/v1/orders/{orderId}/status": {
       "patch": {
+        "tags": [
+          "Orders"
+        ],
         "operationId": "ChangeOrderStatus",
         "parameters": [
           {
@@ -1435,6 +1438,21 @@
                     "null",
                     "string"
                   ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The remark is reserved",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
@@ -6851,9 +6869,6 @@
       "summary": "Product catalog",
       "parent": "Exchange",
       "kind": "nav"
-    },
-    {
-      "name": "ChangeOrderStatusCommandEndpoint"
     },
     {
       "name": "CheckAliasQueryEndpoint"

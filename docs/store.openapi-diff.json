@@ -18,7 +18,7 @@
     "counts": {
       "secured": 73,
       "parameters": 78,
-      "responses": 191,
+      "responses": 192,
       "headers": 21,
       "shared_parameters": 78,
       "bodies": 38
@@ -83,9 +83,6 @@
             "summary": "Product catalog",
             "parent": "Exchange",
             "kind": "nav"
-          },
-          {
-            "name": "ChangeOrderStatusCommandEndpoint"
           },
           {
             "name": "CheckAliasQueryEndpoint"
@@ -986,9 +983,6 @@
             "summary": "Product catalog",
             "parent": "Exchange",
             "kind": "nav"
-          },
-          {
-            "name": "ChangeOrderStatusCommandEndpoint"
           },
           {
             "name": "CheckAliasQueryEndpoint"

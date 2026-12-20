@@ -800,6 +800,9 @@
     },
     "/api/v1/orders/{orderId}/status": {
       "patch": {
+        "tags": [
+          "Orders"
+        ],
         "operationId": "ChangeOrderStatus",
         "parameters": [
           {
@@ -1435,6 +1438,21 @@
                     "null",
                     "string"
                   ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The remark is reserved",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
@@ -4626,8 +4644,44 @@
           }
         }
       },
+      "CountEntriesCatalogEventInput": {
+        "required": [
+          "body"
+        ],
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogEvent"
+            }
+          }
+        }
+      },
+      "CountEntriesEntryInput": {
+        "required": [
+          "body"
+        ],
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Entry"
+            }
+          }
+        }
+      },
       "CountEntriesInput": {
-        "type": "object"
+        "type": "object",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/CountEntriesEntryInput"
+          },
+          {
+            "$ref": "#/components/schemas/CountEntriesCatalogEventInput"
+          }
+        ]
       },
       "EncodedFilter": {
         "required": [
@@ -6315,9 +6369,6 @@
   "tags": [
     {
       "name": "Catalog"
-    },
-    {
-      "name": "ChangeOrderStatusCommandEndpoint"
     },
     {
       "name": "CheckAliasQueryEndpoint"
