@@ -26,6 +26,7 @@ internal static class AuthorizationEmitter
             {
                 if (run.Wants("Endpoints")) run.IncludeSchemePolicy();
                 return (selector.Policy == null ? ".RequireAuthorization()" : $".RequireAuthorization({Quote(selector.Policy)})")
+                    + $".WithMetadata(new global::AutoStack.OpenAPIMediator.Generated.SecurityMetadata([], false, [{Arguments(required)}], {(selector.Policy == null ? "null" : Quote(selector.Policy))}))"
                     + $".RequireAuthorization(policy => global::AutoStack.OpenAPIMediator.Generated.SchemePolicy.RequireRoles(" +
                     $"policy, typeof(global::{run.Namespace}.{run.Name}EndpointRegistration), group.ServiceProvider, [{Arguments(required)}]))";
             }

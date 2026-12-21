@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using System.Net;
 using System.Net.Security;
 using System.Security.Cryptography.X509Certificates;
@@ -109,6 +110,7 @@ public sealed class SecurityHost : IAsyncLifetime
 
     internal static void ConfigureSecurity(IServiceCollection services)
     {
+        services.AddDataProtection().UseEphemeralDataProtectionProvider();
         foreach (var scheme in new[] { "Shop", "Directory", "Bearer", "Partner" })
         {
             services.Configure<JwtBearerOptions>(scheme, options =>

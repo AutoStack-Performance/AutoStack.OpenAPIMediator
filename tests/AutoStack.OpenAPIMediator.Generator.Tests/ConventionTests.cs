@@ -289,6 +289,41 @@ public sealed partial class ContractTests
     }
 
     [Fact]
+    public void Independent_export_reads_runtime_security_groups_and_emits_typed_scheme_definitions()
+    {
+        var spec = Spec.Replace("x-openapi-mediator: {authorization: {policy: Readers}}", """
+            components:
+              securitySchemes:
+                Directory: {type: openIdConnect, openIdConnectUrl: 'https://example.org/discovery'}
+                Key: {type: apiKey, in: header, name: X-Key}
+                Service:
+                  type: oauth2
+                  flows:
+                    clientCredentials:
+                      tokenUrl: https://example.org/token
+                      scopes: {read: Read}
+            security:
+              - Directory: [read]
+                Key: []
+              - Service: [read]
+              - {}
+            """);
+        var result = Generate(spec, "Models,Queries,Endpoints,BindingMetadata");
+        Assert.Empty(result.Diagnostics);
+        var source = Assert.Single(result.GeneratedSources, s => s.HintName.Contains("BindingMetadata")).SourceText.ToString();
+        Assert.Contains("operation.OperationId = metadata.Id", source);
+        Assert.Contains("in security.Alternatives", source);
+        Assert.Contains("in alternative", source);
+        Assert.Contains("security.Optional", source);
+        Assert.Contains("security.Roles", source);
+        Assert.Contains("https://example.org/discovery", source);
+        Assert.Contains("https://example.org/token", source);
+        Assert.Contains("ParameterLocation.Header", source);
+        Assert.Contains("X-Key", source);
+        Assert.DoesNotContain("OpenApiDocument.Parse", source);
+    }
+
+    [Fact]
     public void Independent_metadata_augments_only_existing_operations_and_generated_members()
     {
         var spec = Spec.Replace("{type: array, items: {type: integer}}",

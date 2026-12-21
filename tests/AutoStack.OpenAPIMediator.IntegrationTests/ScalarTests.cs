@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.DataProtection;
 using System.Text.Json;
 using Xunit;
 
@@ -29,7 +31,8 @@ public sealed partial class StoreTests
     public async Task Scalar_and_export_are_absent_in_production()
     {
         await using var production = StoreHost.Create(["--environment", "Production",
-            "--urls", "http://127.0.0.1:0", "--Logging:LogLevel:Default", "Warning"]);
+            "--urls", "http://127.0.0.1:0", "--Logging:LogLevel:Default", "Warning"],
+            services => services.AddDataProtection().UseEphemeralDataProtectionProvider());
         await production.StartAsync();
         using var http = new HttpClient { BaseAddress = new Uri(production.Urls.Single()) };
         foreach (var path in new[] { "/scalar/", "/openapi/v1.json" })

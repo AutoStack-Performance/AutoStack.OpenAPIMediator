@@ -34,6 +34,7 @@ public sealed partial class ContractTests
     }
 
     [Theory]
+    [InlineData(@"namespace Sales; public sealed partial record ListItems\u0051uery;", "Sales")]
     [InlineData("namespace Sales; public sealed partial record ListItemsQuery;", "Sales")]
     [InlineData("namespace Sales { namespace Stock { public partial record class ListItemsQuery; } }", "Sales.Stock")]
     [InlineData("namespace Sales; partial record ListItemsQuery; partial record ListItemsQuery;", "Sales")]

@@ -140,3 +140,9 @@ For short measurements use `--job short --inProcess` with this version of Benchm
 Include query partials as OpenApiMediatorMessageSource in each generation project and use OpenApiMediator.cs for conventions. Annotate a query with `[OpenApiCacheForUser(Seconds = 30)]` from AutoStack.OpenAPIMediator. Use a positive integer literal. The early generator reads attribute syntax directly, so use the attribute name without an alias.
 
 Each affected document requires an implementation of `internal static partial void ConfigureUserCache(RouteHandlerBuilder endpoint, int seconds)` on its endpoint registration class. The host owns storage and authenticated identity variation. Never share personalized responses between users. The Store sample attaches metadata for inspection without storing responses.
+
+## Independent security export
+
+When generating `Endpoints;BindingMetadata`, register `options.WithStoreBindingMetadata()` in the ASP.NET Core OpenAPI options for Store. The transformer reads the effective endpoint security groups, scopes, roles and anonymous access and emits typed scheme definitions for referenced schemes. Runtime endpoint names may have a prefix while public operation IDs stay unchanged. Use `WithStoreContract()` only when the complete source document overlay is intended.
+
+For a split solution, supply `OpenApiMediatorMessageSource` from the command and query projects that own each included document. Exclude build outputs. The generator skips parsing files without candidate partial records.

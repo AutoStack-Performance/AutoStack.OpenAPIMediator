@@ -3,7 +3,7 @@ using AutoStack.OpenAPIMediator.Generator.Pipeline;
 namespace AutoStack.OpenAPIMediator.Generator.Emitters.Documentation;
 
 // Augment ApiExplorer's bound parameters and response headers without replacing
-// operations, body types, security, response statuses or media types.
+// operations, body types, response statuses or media types.
 internal static class BindingMetadataEmitter
 {
     internal static void Emit(DocumentPipeline run, OpenApiDocument document, ModelPipeline models)
@@ -115,6 +115,10 @@ internal static class BindingMetadataEmitter
             var children = group.Select(m => $"({Quote(m.Tag)}, typeof({m.Child}))");
             unions.Add($"if (type == typeof({models.Full(group.Key)})) return DescribeUnion(schema, context, ct, {Flag(group.First().AnyOf)}, {Quote(group.First().Key)}, [{string.Join(", ", children)}]);");
         }
+        var describeAccess = run.HasSchemePolicy ? """
+            else if (context.Document is { } document && attributes.OfType<global::AutoStack.OpenAPIMediator.Generated.SecurityMetadata>().SingleOrDefault() is { } security)
+                DescribeAccess(operation, document, security);
+            """ : "";
         run.Add("", run.Name + "BindingMetadata", $$"""
             public static class {{run.Name}}BindingMetadata
             {
@@ -131,9 +135,15 @@ internal static class BindingMetadataEmitter
                     options.AddOperationTransformer((operation, context, ct) =>
                     {
                         ct.ThrowIfCancellationRequested();
-                        var metadata = context.Description.ActionDescriptor.EndpointMetadata
+                        var attributes = context.Description.ActionDescriptor.EndpointMetadata;
+                        var metadata = attributes
                             .OfType<{{run.Name}}EndpointRegistration.Operation>().SingleOrDefault();
-                        switch (metadata?.Id)
+                        if (metadata is null) return Task.CompletedTask;
+                        operation.OperationId = metadata.Id;
+                        if (attributes.OfType<global::Microsoft.AspNetCore.Authorization.IAllowAnonymous>().Any())
+                            operation.Security = [];
+                        {{describeAccess}}
+                        switch (metadata.Id)
                         {
                             {{string.Join("\n", cases)}}
                             default: break;
@@ -142,6 +152,8 @@ internal static class BindingMetadataEmitter
                     });
                     return options;
                 }
+
+                {{SecurityMetadataEmitter.Emit(run, document)}}
 
                 private sealed record CasePath(string Id, CasePath? Parent);
                 private static readonly global::System.Threading.AsyncLocal<CasePath?> ActiveCase = new();

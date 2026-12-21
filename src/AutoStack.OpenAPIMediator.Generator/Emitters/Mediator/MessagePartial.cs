@@ -21,7 +21,12 @@ internal sealed record MessagePartial(string Name, string Namespace, int Seconds
 
     private static ImmutableArray<MessagePartial> Read(AdditionalText file, CSharpParseOptions options, CancellationToken ct)
     {
-        if (file.GetText(ct) is not { } text || !text.ToString().Contains("partial")) return [];
+        if (file.GetText(ct) is not { } text) return [];
+        // Most source files are handlers or validators. Avoid parsing them, but allow
+        // escaped identifiers such as ListItems\u0051uery to reach Roslyn.
+        var source = text.ToString();
+        if (!source.Contains("partial") || !source.Contains("record") ||
+            !source.Contains("Command") && !source.Contains("Query") && !source.Contains("\\")) return [];
         var root = CSharpSyntaxTree.ParseText(text, options, file.Path, ct).GetCompilationUnitRoot(ct);
         var result = ImmutableArray.CreateBuilder<MessagePartial>();
         foreach (var record in root.DescendantNodes(static n => n is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax)

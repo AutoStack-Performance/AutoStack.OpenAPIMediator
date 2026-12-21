@@ -2,6 +2,8 @@
 
 ## Host integration
 
+For independent ASP.NET Core exports, With{Name}BindingMetadata must use the registered operation ID and effective security metadata. Keep alternative groups separate, preserve each group’s schemes, optional access, roles and delegated scopes, and generate used scheme definitions without parsing the source at runtime. Keep the complete document overlay separate.
+
 Hide additional C# inputs used for message and convention discovery in Solution Explorer. Keep them available to Roslyn and preserve the original project items and generated source links.
 
 Support shared build conventions for tag-based message namespaces, document-specific endpoint names and header ownership. Maintain public operation IDs and middleware header documentation. Hosts can add registration metadata through endpoint partials and reuse an authenticated principal for single-scheme OAuth2 and OpenID Connect. Support strict identity checks and all-role matching while preserving existing defaults. Accept closed objects expressed with `additionalProperties: {not: {}}` and distinguish object unions by unique required string literals.

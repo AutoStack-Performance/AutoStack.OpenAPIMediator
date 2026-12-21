@@ -29,7 +29,8 @@ Replace-StoreSource 'samples/Store.Api/Store.Api.csproj' '<PublishAot>true</Publ
 Replace-StoreSource 'samples/Directory.Build.props' '>Endpoints;StaticOpenApi</OpenApiMediatorGenerate>' '>Endpoints;OpenApi</OpenApiMediatorGenerate>'
 $program = 'samples/Store.Api/Program.cs'
 Replace-StoreSource $program 'builder.Services.AddSingleton<Orders>();' @"
-builder.Services.AddOpenApi(options =>
+builder.Services.AddOpenApi("bindings", options => options.WithStoreBindingMetadata().WithExchangeBindingMetadata());
+        builder.Services.AddOpenApi(options =>
         {
             if (builder.Configuration["Export31"] == "true")
                 options.OpenApiVersion = Microsoft.OpenApi.OpenApiSpecVersion.OpenApi3_1;
@@ -55,6 +56,29 @@ try
     request.Headers.Host = "localhost";
     using var response = await client.SendAsync(request);
     response.EnsureSuccessStatusCode();
+    // Verify the independent endpoint-derived export separately from the full contract overlay.
+    using var bindingResponse = await client.GetAsync("/openapi/bindings.json");
+    bindingResponse.EnsureSuccessStatusCode();
+    using var bindings = System.Text.Json.JsonDocument.Parse(await bindingResponse.Content.ReadAsByteArrayAsync());
+    var operations = bindings.RootElement.GetProperty("paths").EnumerateObject()
+        .SelectMany(path => path.Value.EnumerateObject())
+        .Where(member => member.Value.ValueKind == System.Text.Json.JsonValueKind.Object && member.Value.TryGetProperty("operationId", out _))
+        .ToDictionary(member => member.Value.GetProperty("operationId").GetString()!, member => member.Value);
+    var combined = operations["CheckPartnerCertificate"].GetProperty("security").EnumerateArray().Single();
+    var optional = operations["ReadOptional"].GetProperty("security").EnumerateArray().ToArray();
+    var schemes = bindings.RootElement.GetProperty("components").GetProperty("securitySchemes");
+    var either = operations["CheckEither"].GetProperty("security").EnumerateArray().ToArray();
+    if (either.Length != 2 || !either.Any(group => group.TryGetProperty("Shop", out _)) ||
+        !either.Any(group => group.TryGetProperty("Role", out _)) ||
+        !combined.TryGetProperty("Certificate", out _) ||
+        !combined.GetProperty("Partner").EnumerateArray().Select(value => value.GetString()).Order().SequenceEqual(["manage", "orders"]) ||
+        optional.Length != 2 || !optional.Any(group => !group.EnumerateObject().Any()) ||
+        !optional.Any(group => group.TryGetProperty("Shop", out _)) ||
+        operations["CreateOrder"].GetProperty("x-roles")[0].GetString() != "writer" ||
+        (operations["GetHealth"].TryGetProperty("security", out var anonymous) && anonymous.GetArrayLength() != 0) ||
+        schemes.GetProperty("StoreRole").GetProperty("name").GetString() != "X-Store-Role" ||
+        schemes.GetProperty("Partner").GetProperty("flows").GetProperty("clientCredentials").GetProperty("tokenUrl").GetString() != "https://identity.example.org/token")
+        throw new InvalidOperationException("Endpoint security export disagrees with Store.");
     var bytes = await response.Content.ReadAsByteArrayAsync();
     using var json = System.Text.Json.JsonDocument.Parse(bytes);
     Console.WriteLine($"OpenAPI {json.RootElement.GetProperty("openapi")} from ASP.NET Core");

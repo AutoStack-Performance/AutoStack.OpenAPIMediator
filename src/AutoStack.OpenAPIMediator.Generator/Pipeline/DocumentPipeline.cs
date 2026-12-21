@@ -38,6 +38,8 @@ internal sealed class DocumentPipeline(Input input, CancellationToken ct)
     internal Emitters.Serialization.JsonContextEmitter Json { get; } = new();
     internal Emitters.Authorization.AuthenticationEmitter Authentication { get; } = new();
 
+    internal bool HasSchemePolicy => hints.Contains(Emitters.Authorization.SchemePolicyEmitter.Source.Hint);
+
     internal void IncludeSchemePolicy()
     {
         var source = Emitters.Authorization.SchemePolicyEmitter.Source;
@@ -234,7 +236,7 @@ internal sealed class DocumentPipeline(Input input, CancellationToken ct)
 
     private void Register(OpenApiDocument document, string prefix, List<string> endpoints)
     {
-        var authorization = hints.Contains(Emitters.Authorization.SchemePolicyEmitter.Source.Hint)
+        var authorization = HasSchemePolicy
             ? Emitters.Authorization.SchemePolicyEmitter.Registration(Name) : "";
         var calls = string.Join("\n", endpoints.Select(n => $"Endpoints.{n}Endpoint.Map(group);"));
         Add("", Name + "Registration", $$"""

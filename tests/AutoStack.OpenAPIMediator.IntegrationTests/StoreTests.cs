@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Store.Sales;
 using System.Net.Http.Json;
 using System.Text;
@@ -14,7 +15,8 @@ namespace AutoStack.OpenAPIMediator.IntegrationTests;
 public sealed partial class StoreTests : IAsyncLifetime
 {
     private readonly WebApplication app = StoreHost.Create(["--environment", "Development",
-        "--urls", "http://127.0.0.1:0", "--Logging:LogLevel:Default", "Warning"]);
+        "--urls", "http://127.0.0.1:0", "--Logging:LogLevel:Default", "Warning"],
+        services => services.AddDataProtection().UseEphemeralDataProtectionProvider());
     private readonly HttpClient client = new();
     private readonly NativeStore? native = NativeStore.Enabled ? new() : null;
     private int Dispatches => native?.Dispatches ?? Orders.Dispatches;
