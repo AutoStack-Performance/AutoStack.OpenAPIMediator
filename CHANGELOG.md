@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-rc.6 — 2026-12-21
+
+- Export operation IDs, security schemes, delegated scopes, roles and anonymous access from registered endpoints through generated ASP.NET Core OpenAPI binding metadata.
+- Preserve combined schemes, alternative requirements and optional access in the exported contract.
+- Skip unrelated C# files during partial message discovery while preserving escaped identifiers.
+
 ## 1.0.0-rc.5 — 2026-12-20
 
 - Hide internal C# discovery inputs in Solution Explorer while preserving design-time generation.
