@@ -8,6 +8,7 @@ public sealed partial class StoreTests
 {
     [Theory]
     [InlineData("""{"term":"x+y%20"}""", 200)]
+    [InlineData("""{"term":"okay","term":"also"}""", 400)]
     [InlineData("""{"term":"x"}""", 400)]
     [InlineData("""{"term":"okay","limit":21}""", 400)]
     [InlineData("{}", 400)]

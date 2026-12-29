@@ -114,7 +114,7 @@ internal sealed class MultipartEmitter
             value = $"await {read}(part.Body, part.ContentType!)";
         }
         else if (RequestBodyEmitter.IsJson(media))
-            value = "(await JsonNode.ParseAsync(part.Body, cancellationToken: ct) ?? throw new JsonException())";
+            value = "(await JsonNode.ParseAsync(part.Body, documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }, cancellationToken: ct) ?? throw new JsonException())";
         else if (schema.Format == "byte")
         {
             code.Add("using var bytes = new global::System.IO.MemoryStream(); await part.Body.CopyToAsync(bytes, ct);");

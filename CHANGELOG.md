@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-rc.7 — 2026-12-29
+
+- Reject repeated single-valued parameters with HTTP 400 before dispatch, including folded scalar headers and repeated matrix values. Preserve valid array encodings.
+- Reject duplicate JSON properties in JSON parameters, form parts and request bodies. Generated JSON registration applies this setting to the host's HTTP JSON options.
+- Match decoded compact query parameter names case-insensitively.
+
 ## 1.0.0-rc.6 — 2026-12-21
 
 - Export operation IDs, security schemes, delegated scopes, roles and anonymous access from registered endpoints through generated ASP.NET Core OpenAPI binding metadata.

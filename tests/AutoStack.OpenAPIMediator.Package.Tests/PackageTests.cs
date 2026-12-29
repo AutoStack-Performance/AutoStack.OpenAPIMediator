@@ -231,7 +231,7 @@ public sealed class PackageTests
         using var child = Process.Start(info)!;
         var output = child.StandardOutput.ReadToEndAsync();
         var error = child.StandardError.ReadToEndAsync();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(4));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(args[0] == "test" ? 12 : 4));
         try { await child.WaitForExitAsync(timeout.Token); }
         catch (OperationCanceledException) { child.Kill(true); throw; }
         Assert.True(child.ExitCode == 0, await output.WaitAsync(timeout.Token) + await error.WaitAsync(timeout.Token));

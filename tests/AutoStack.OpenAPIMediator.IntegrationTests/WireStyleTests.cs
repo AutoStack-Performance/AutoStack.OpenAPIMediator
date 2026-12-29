@@ -59,6 +59,12 @@ public sealed partial class StoreTests
 
     [Theory]
     [InlineData("matrixpathExplodedArray/;item=red;other=tan")]
+    [InlineData("matrixpathCompactString/;item=red;item=tan")]
+    [InlineData("matrixpathExplodedString/;item=red;item=red")]
+    [InlineData("formqueryCompactString?item=red&item=red")]
+    [InlineData("formqueryExplodedString?item=red&ITEM=tan")]
+    [InlineData("formqueryExplodedString?item=&%69tem=red")]
+    [InlineData("formqueryCompactArray?item=red&ITEM=tan")]
     [InlineData("matrixpathCompactString/red")]
     [InlineData("labelpathExplodedString/red")]
     [InlineData("labelpathExplodedObject/.x=1.x=2")]

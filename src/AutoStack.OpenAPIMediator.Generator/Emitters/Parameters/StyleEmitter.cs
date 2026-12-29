@@ -73,7 +73,7 @@ internal static class StyleEmitter
             if (rawQuery)
                 code.Add($$"""
                     var parts = (http.Request.QueryString.Value ?? "").TrimStart('?').Split('&')
-                        .Select(p => p.Split('=', 2)).Where(p => global::System.Net.WebUtility.UrlDecode(p[0]) == {{name}})
+                        .Select(p => p.Split('=', 2)).Where(p => string.Equals(global::System.Net.WebUtility.UrlDecode(p[0]), {{name}}, StringComparison.OrdinalIgnoreCase))
                         .Select(p => p.Length == 2 ? p[1] : "").ToArray();
                     """);
             else if (query || header)
@@ -88,7 +88,7 @@ internal static class StyleEmitter
             {
                 if (media == "text/plain" && kind == JsonSchemaType.String) parse.Add("var node = JsonValue.Create(value);");
                 else if (media == "application/json" || media.EndsWith("+json", StringComparison.OrdinalIgnoreCase))
-                    parse.Add("var node = JsonNode.Parse(value) ?? throw new JsonException();");
+                    parse.Add("var node = JsonNode.Parse(value, documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }) ?? throw new JsonException();");
                 else throw new ContractError(104, $"Unsupported parameter content '{media}'.");
             }
             else
@@ -102,6 +102,8 @@ internal static class StyleEmitter
                 };
                 if (prefix.Length > 0)
                     parse.Add($"if (!value.StartsWith({Quote(prefix)}, StringComparison.Ordinal)) throw new JsonException(); value = value[{prefix.Length}..];");
+                if (style == ParameterStyle.Matrix && !array && !obj)
+                    parse.Add("if (value.Contains(';')) throw new JsonException();");
                 var delimiter = style switch
                 {
                     ParameterStyle.Matrix when explode => obj ? ";" : prefix,

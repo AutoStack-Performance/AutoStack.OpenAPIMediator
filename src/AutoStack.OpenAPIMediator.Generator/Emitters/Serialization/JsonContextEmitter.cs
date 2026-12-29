@@ -48,7 +48,7 @@ internal sealed class JsonContextEmitter
             ? $"[JsonSerializable(typeof({type}), TypeInfoPropertyName = {Quote(Property(type))})]"
             : $"[JsonSerializable(typeof({type}))]");
         run.Add("", name, $$"""
-            [JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata)]
+            [JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata, AllowDuplicateProperties = false)]
             [JsonSerializable(typeof(global::Microsoft.AspNetCore.Mvc.ProblemDetails))]
             [JsonSerializable(typeof(global::Microsoft.AspNetCore.Http.HttpValidationProblemDetails))]
             {{string.Join("\n", attributes)}}
@@ -67,7 +67,10 @@ internal sealed class JsonContextEmitter
                 public static IServiceCollection Add{{run.Name}}Json(this IServiceCollection services)
                 {
                     services.ConfigureHttpJsonOptions(options =>
-                        options.SerializerOptions.TypeInfoResolverChain.Insert(0, {{name}}.Default));
+                    {
+                        options.SerializerOptions.AllowDuplicateProperties = false;
+                        options.SerializerOptions.TypeInfoResolverChain.Insert(0, {{name}}.Default);
+                    });
                     return services;
                 }
             }

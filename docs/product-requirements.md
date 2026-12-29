@@ -221,6 +221,8 @@ The consumer owns the entire interface, URI and event mapping. Generate no realt
 
 ### Structural validation
 
+Reject multiple values for a single-valued input with HTTP 400 before Mediator dispatch, including identical values. Apply the declared serialization style and parameter location. Preserve legal collection encodings. Reject duplicate JSON object members at any depth.
+
 Support required members, nullability, string length by Unicode character, compatible bounded patterns, minimum and maximum, exclusive bounds in both specification versions, multipleOf, array size, supported uniqueness, object property counts, additional-property restrictions, known formats, enums and nested composition. Apply only declared constraints. A required string can be empty when no other rule forbids it.
 
 Share validators for reused schemas. Defer allocating error collections until failure. Use invariant parsing and bounded regex evaluation. Default to 64 levels of validation depth and 100 reported errors, coordinating with the JSON reader. Stop safely and reject inputs that exceed safe traversal. Preserve business validation in handwritten handlers or pipeline behaviors. No runtime FluentValidation dependency.

@@ -1,4 +1,5 @@
 using AutoStack.OpenAPIMediator.Generator.Emitters.Authorization;
+using AutoStack.OpenAPIMediator.Generator.Emitters.Headers;
 using AutoStack.OpenAPIMediator.Generator.Emitters.Parameters;
 using AutoStack.OpenAPIMediator.Generator.Emitters.QueryParameters;
 using AutoStack.OpenAPIMediator.Generator.Emitters.RequestBody;
@@ -22,8 +23,9 @@ internal static class EndpointPipeline
     internal static EmitterPipeline<HandlerSource, HandlerContext> Handler { get; } = new(
         new PolicyEmitter(),
         new OperationDocumentationEmitter(),
-        new MessageBindingEmitter(),
+        new HeaderGuardEmitter(),
         new QueryGuardEmitter(),
+        new MessageBindingEmitter(),
         new BodyMetadataEmitter(),
         new RequestValidationEmitter(),
         new DispatchEmitter(),

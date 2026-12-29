@@ -41,6 +41,8 @@ public sealed partial class StoreTests
         using var invalid = await Send("POST", Warehouse + "batches", 400, Batch, media: Vendor,
             correlation: "invalid", dispatched: 0);
         Assert.False(invalid.Headers.Contains("X-Correlation-Id"));
+        using var duplicate = await Send("POST", Warehouse + "batches", 400, Batch, media: Vendor,
+            correlation: $"{id}, {id}", dispatched: 0);
         Assert.Single(typeof(Store.Warehouse.Commands.RegisterBatchCommand).GetProperties());
     }
 

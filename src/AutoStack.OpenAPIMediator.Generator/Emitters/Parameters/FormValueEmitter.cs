@@ -56,7 +56,7 @@ internal static class FormValueEmitter
             if (field?.ContentType is "application/json" || Kind(property.Schema) == JsonSchemaType.Object)
             {
                 lines.Add($"if ({values}.Count != 1) throw new JsonException();");
-                lines.Add($"{node}[{key}] = JsonNode.Parse({values}[0]!);");
+                lines.Add($"{node}[{key}] = JsonNode.Parse({values}[0]!, documentOptions: new JsonDocumentOptions {{ AllowDuplicateProperties = false }});");
             }
             else if (Kind(property.Schema) == JsonSchemaType.Array && property.Schema.Items is { } element)
             {
@@ -151,7 +151,7 @@ internal static class FormValueEmitter
             const string raw = "Uri.UnescapeDataString(http.Request.QueryString.Value![1..])";
             parse = binding.QueryMedia switch
             {
-                "application/json" => $"var {stem} = JsonNode.Parse({raw}) ?? throw new JsonException();",
+                "application/json" => $"var {stem} = JsonNode.Parse({raw}, documentOptions: new JsonDocumentOptions {{ AllowDuplicateProperties = false }}) ?? throw new JsonException();",
                 "application/jsonpath" or "text/plain" => $"var {stem} = JsonValue.Create({raw});",
                 _ => Object(binding.Schema, "http.Request.Query", stem, binding.FormEncoding)
             };
