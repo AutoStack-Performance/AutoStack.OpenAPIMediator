@@ -44,14 +44,14 @@ The [3.2 schema](https://spec.openapis.org/oas/3.2/schema/2026-11-12) and its vo
 | `XML cdata` | [L876](../samples/contracts/store32.openapi.yaml#L876) | [Exchange_xml_round_trip](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeWireTests.cs#L15) |
 | `XML none` | [L879](../samples/contracts/store32.openapi.yaml#L879) | [Exchange_xml_round_trip](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeWireTests.cs#L15) |
 | `Whole form query` | [L111](../samples/contracts/store32.openapi.yaml#L111) | [Exchange_querystring](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeTests.cs#L59) |
-| `JSONPath` | [L401](../samples/contracts/store32.openapi.yaml#L401) | [Exchange_jsonpath](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeParameterTests.cs#L29) |
-| `Query encoding` | [L419](../samples/contracts/store32.openapi.yaml#L419) | [Exchange_query_encoding](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeParameterTests.cs#L43) |
-| `Whole JSON query` | [L262](../samples/contracts/store32.openapi.yaml#L262) | [Exchange_json_querystring](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeParameterTests.cs#L17) |
+| `JSONPath` | [L401](../samples/contracts/store32.openapi.yaml#L401) | [Exchange_jsonpath](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeParameterTests.cs#L30) |
+| `Query encoding` | [L419](../samples/contracts/store32.openapi.yaml#L419) | [Exchange_query_encoding](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeParameterTests.cs#L44) |
+| `Whole JSON query` | [L262](../samples/contracts/store32.openapi.yaml#L262) | [Exchange_json_querystring](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeParameterTests.cs#L18) |
 | `Cookie style` | [L127](../samples/contracts/store32.openapi.yaml#L127) | [Exchange_cookie](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeTests.cs#L79) |
-| `Compact cookie` | [L293](../samples/contracts/store32.openapi.yaml#L293) | [Exchange_compact_cookies](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeParameterTests.cs#L78) |
-| `Reserved path` | [L275](../samples/contracts/store32.openapi.yaml#L275) | [Exchange_exploded_cookies](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeParameterTests.cs#L65) |
-| `Exploded cookie` | [L279](../samples/contracts/store32.openapi.yaml#L279) | [Exchange_exploded_cookies](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeParameterTests.cs#L65) |
-| `Reserved form cookie` | [L283](../samples/contracts/store32.openapi.yaml#L283) | [Exchange_exploded_cookies](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeParameterTests.cs#L65) |
+| `Compact cookie` | [L293](../samples/contracts/store32.openapi.yaml#L293) | [Exchange_compact_cookies](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeParameterTests.cs#L79) |
+| `Reserved path` | [L275](../samples/contracts/store32.openapi.yaml#L275) | [Exchange_exploded_cookies](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeParameterTests.cs#L66) |
+| `Exploded cookie` | [L279](../samples/contracts/store32.openapi.yaml#L279) | [Exchange_exploded_cookies](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeParameterTests.cs#L66) |
+| `Reserved form cookie` | [L283](../samples/contracts/store32.openapi.yaml#L283) | [Exchange_exploded_cookies](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeParameterTests.cs#L66) |
 | `application/jsonl upload` | [L311](../samples/contracts/store32.openapi.yaml#L311) | [Exchange_upload_command](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeSequenceTests.cs#L83) |
 | `application/jsonl download` | [L182](../samples/contracts/store32.openapi.yaml#L182) | [Exchange_sequences](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeTests.cs#L116) |
 | `application/x-ndjson upload` | [L312](../samples/contracts/store32.openapi.yaml#L312) | [Exchange_upload_command](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeSequenceTests.cs#L83) |
@@ -88,5 +88,5 @@ The [3.2 schema](https://spec.openapis.org/oas/3.2/schema/2026-11-12) and its vo
 | `Security header (4 cases)` | [L765](../samples/contracts/store32.openapi.yaml#L765) | [Exchange_security](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeSecurityTests.cs#L42) |
 | `Security query (4 cases)` | [L778](../samples/contracts/store32.openapi.yaml#L778) | [Exchange_security](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeSecurityTests.cs#L42) |
 | `Security cookie (4 cases)` | [L790](../samples/contracts/store32.openapi.yaml#L790) | [Exchange_security](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeSecurityTests.cs#L42) |
-| `TRACE` | [L302](../samples/contracts/store32.openapi.yaml#L302) | [Exchange_trace](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeParameterTests.cs#L53) |
+| `TRACE` | [L302](../samples/contracts/store32.openapi.yaml#L302) | [Exchange_trace](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeParameterTests.cs#L54) |
 | `URL-encoded body` | [L205](../samples/contracts/store32.openapi.yaml#L205) | [Exchange_form](../tests/AutoStack.OpenAPIMediator.IntegrationTests/ExchangeWireTests.cs#L57) |
